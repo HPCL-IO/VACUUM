@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRPS-256 datasheet</title>
+<meta name="description" content="Web framework benchmark that measures the framework, not the machine: cycles, instructions and syscalls per request on pinned cores, extrapolated to 256 free cores (VRPS).">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<style>body { margin: 0; }</style>
+</head>
+<body>
+<!-- vac:start: everything between the markers also becomes the page on hpcl.io -->
+<div class="vac" id="vac">
+<header class="strip band">
+  <div class="vbrand"><b>VACUUM</b><span>Web framework benchmark</span></div>
+  <div class="doc" id="doc"></div>
+</header>
+<!-- the controls stay on screen: pick a framework anywhere and everything below follows it -->
+<div class="pin" id="pin">
+  <div class="pinin band">
+    <div class="ctl"><span class="lbl">Test</span><div class="seg" id="tests" role="radiogroup" aria-label="Test"></div></div>
+    <div class="ctl"><span class="lbl">Framework</span><div class="seg picker" id="devices" role="radiogroup" aria-label="Framework"></div></div>
+    <div class="now" id="now"></div>
+  </div>
+</div>
+
+<div class="sheet">
+<section class="front band">
+  <div class="lead">
+    <h1><span class="pn">VRPS-256</span><span class="what">Web framework throughput, per core,<br>projected onto 256 free cores</span></h1>
+    <p class="finding" id="finding"></p>
+    <div class="kpis" id="kpis"></div>
+    <p class="hint">Pick a framework in the bar above or click its row below. The chip, these numbers, the tables and the charts all follow it.</p>
+  </div>
+  <figure class="pkg">
+    <div class="fig square"><canvas id="die" aria-label="Decapped VRPS-256 package: 256 cores flashing at the selected framework's request rate"></canvas></div>
+    <figcaption>
+      <span class="odo"><b id="ticker">0</b> requests answered by this chip since <span id="since">you opened the page</span></span>
+      <span class="cap">Figure 1-1. Decapped. One flash is a million requests; core 0 (outlined) is the one we measured, the other 255 are its copies.</span>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="band" id="s-compare">
+  <h2 class="h"><i>1</i>Device Comparison</h2>
+  <div class="standings" id="standings"></div>
+  <p class="note" id="standings-note"></p>
+  <p class="note">Think yours is faster? Send it: a pull request to <a href="https://github.com/HPCL-IO/VACUUM">HPCL-IO/VACUUM</a> puts it in the next round.</p>
+</section>
+
+<section class="band" id="s-device">
+  <h2 class="h"><i>2</i>Characteristics<span class="dv" id="ec-dev"></span></h2>
+  <div class="devgrid">
+    <div>
+      <h3 class="h3">2.1 Per Request</h3>
+      <p class="small" id="ec-cond"></p>
+      <div class="scroll"><table class="ds ec" id="ec"></table></div>
+    </div>
+    <div>
+      <h3 class="h3">2.2 Dissection</h3>
+      <p class="small" id="prof-cond"></p>
+      <div class="prof" id="prof"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="s-typ">
+  <h2 class="h"><i>3</i>Typical Characteristics</h2>
+  <div class="charts">
+    <figure><div class="fig plot" id="f-conns"></div><figcaption>Figure 3-1. VRPS vs connections per core, one server core</figcaption></figure>
+    <figure><div class="fig plot" id="f-scale"></div><figcaption>Figure 3-2. Scaling: throughput on <i>k</i> cores against <i>k</i> &times; one core</figcaption></figure>
+    <figure><div id="f-cycles"></div><figcaption id="f-cycles-cap">Figure 3-3. CPU cycles per request, user space and kernel</figcaption></figure>
+    <figure><div id="f-sys"></div><figcaption>Figure 3-4. Syscalls and context switches per 1,000 requests</figcaption></figure>
+  </div>
+</section>
+
+<section class="band" id="s-about">
+  <h2 class="h"><i>4</i>General Description</h2>
+  <div class="cols2">
+    <div>
+      <h3 class="h3">4.1 Features</h3>
+      <ul class="feat">
+        <li>256 virtual cores, each doing what one measured core did</li>
+        <li>Loopback only: no NIC, no switch, no excuses</li>
+        <li>Cycles, instructions and syscalls per request, from the PMU</li>
+        <li>Two tests: <code>/plaintext</code> pipelined 16 deep, <code>/json</code></li>
+        <li>Server pinned to its own cores, <code>wrk</code> on the rest</li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="h3">4.2 Description</h3>
+      <p class="desc">VRPS is what a framework would serve on 256 cores with nothing else on them: 256 &times; requests &divide; busy core-seconds of the cores it ran on. It prices the framework in CPU time and leaves the network card, the switch and the size of the load generator out of the bill.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="s-spec">
+  <h2 class="h"><i>5</i>Specifications</h2>
+  <div class="cols2">
+    <div>
+      <h3 class="h3">5.1 Absolute Maximum Ratings</h3>
+      <p class="small">Stresses beyond these may cause permanent damage to the benchmark.</p>
+      <div class="scroll"><table class="ds" id="amr"></table></div>
+    </div>
+    <div>
+      <h3 class="h3">5.2 Recommended Operating Conditions</h3>
+      <p class="small">What this revision ran on.</p>
+      <div class="scroll"><table class="ds" id="roc"></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="s-detail">
+  <h2 class="h"><i>6</i>Detailed Description</h2>
+  <div class="detail">
+    <div class="vprose">
+      <h3 class="h3">6.1 Overview</h3>
+      <p>Most benchmarks measure the machine as much as the framework. Vacuum pins the server to the first <i>k</i> cores, puts <code>wrk</code> on the rest, and lets them talk over loopback in a container with no other network. While <code>wrk</code> runs, it reads busy time from <code>/proc/stat</code> for the server's cores only, then divides everything by the responses <code>wrk</code> got back. Hardware counters (<code>perf_event_open</code>) get one extra run of their own that isn't timed: in a VM a counting PMU slowed some servers by a third and others by a tenth.</p>
+      <h3 class="h3">6.2 Feature Description</h3>
+      <div class="vformula" aria-label="VRPS equals 256 times requests divided by busy core-seconds">
+        <span>VRPS</span><span>=</span><span>256</span><span>&times;</span>
+        <span class="frac"><span>requests</span><span>busy core-seconds<sub>server</sub></span></span>
+      </div>
+      <p>It is a cost figure, not a promise. A real 256-core box loses some speed per core to memory bandwidth, shared caches and NIC queues; Figure 3-2 shows how each framework held up as cores were added here. Busy-polling servers keep their core at 100% with or without work, and that counts against them: a spinning core is a used core.</p>
+      <p>On loopback the core that sends a packet also runs its receive path, so the server's cores pay for receiving their own responses instead of the requests. Every entry pays the same way. Time the hypervisor takes (steal) is not counted as busy.</p>
+    </div>
+    <figure class="block">
+      <div class="fig" id="f-block"></div>
+      <figcaption>Figure 6-1. Functional block diagram, as wired for this run</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="s-rev">
+  <h2 class="h"><i>7</i>Revision History</h2>
+  <div class="scroll"><table class="ds" id="rev"></table></div>
+  <div class="devices" id="devnotes"></div>
+</section>
+</div>
+
+<footer class="band foot">
+  <span id="foot-doc"></span>
+  <span>No NICs were harmed in the making of this datasheet.</span>
+  <a href="data/latest.json">Raw results, every run (JSON)</a>
+</footer>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+</div>
+<!-- vac:end -->
+<script src="data/latest.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

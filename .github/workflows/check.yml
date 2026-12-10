@@ -1,0 +1,50 @@
+name: check
+
+# Builds every entry a change touches and puts it through scripts/check.sh.
+# Numbers from here are never published: shared runners are far too noisy.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    outputs:
+      entries: ${{ steps.list.outputs.entries }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: list
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # a change to the harness or to the check itself rechecks every entry
+          files=$(git diff --name-only "$BASE" HEAD 2>/dev/null || true)
+          if [ -z "$files" ] || grep -qE '^(harness/|scripts/check|\.github/)' <<< "$files"; then
+            names=$(ls entries)
+          else
+            names=$(sed -n 's|^entries/\([^/]*\)/.*|\1|p' <<< "$files" | sort -u)
+          fi
+          list=$(for n in $names; do
+            [[ $n =~ ^[a-z0-9][a-z0-9_.-]*$ ]] && [ -f "entries/$n/entry.json" ] && echo "$n"
+          done | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')
+          echo "entries=$list" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: changed
+    if: needs.changed.outputs.entries != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJson(needs.changed.outputs.entries) }}
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ENTRY: ${{ matrix.entry }}
+        run: scripts/check.sh "$ENTRY"

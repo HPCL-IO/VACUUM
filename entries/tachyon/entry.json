@@ -1,0 +1,9 @@
+{
+  "display": "Tachyon",
+  "language": "Rust",
+  "engine": "io_uring",
+  "url": "https://github.com/TachyonConcepts/TachyonConcept",
+  "tests": ["plaintext", "json"],
+  "env": {"TACHYON_WORKERS": "{k}"},
+  "notes": "One worker per core, multishot recv, direct sends."
+}

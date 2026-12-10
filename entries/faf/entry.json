@@ -1,0 +1,20 @@
+{
+  "display": "FaF",
+  "language": "Rust",
+  "engine": "epoll",
+  "url": "https://github.com/errantmind/faf",
+  "tests": [
+    "plaintext"
+  ],
+  "env": {
+    "FAF_THREADS": "{k}"
+  },
+  "notes": "faf's own benchmark build (nightly, build-std, thin LTO). Patched to read the thread count from FAF_THREADS instead of taking every online CPU. Reads 4 KB at a time: a client that pipelines more than about 24 requests in one write gets a reset. The test pipelines 16.",
+  "limits": [
+    [
+      "Pipelined requests in one write",
+      "24",
+      "more and FaF resets the connection; its read buffer is 4 KB"
+    ]
+  ]
+}

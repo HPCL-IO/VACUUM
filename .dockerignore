@@ -1,0 +1,8 @@
+*
+!harness
+harness/*
+!harness/*.py
+!harness/*.lua
+!entries
+entries/*/*
+!entries/*/entry.json

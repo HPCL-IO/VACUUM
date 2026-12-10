@@ -1,0 +1,7 @@
+results/*-logs/
+results/latest.json
+results/preview-*.json
+site/data/
+ops/
+__pycache__/
+*.log

@@ -1,0 +1,19 @@
+# TechEmpower's libreactor build, unchanged apart from the last stage
+FROM ubuntu:20.04 AS build
+RUN apt-get update -yqq && DEBIAN_FRONTEND=noninteractive apt-get install -yqq wget git make automake libtool file gcc-10 g++-10
+WORKDIR /build
+ENV CC=gcc-10 AR=gcc-ar-10 NM=gcc-nm-10 RANLIB=gcc-ranlib-10
+RUN wget -q https://github.com/fredrikwidlund/libdynamic/releases/download/v2.2.0/libdynamic-2.2.0.tar.gz \
+ && tar xfz libdynamic-2.2.0.tar.gz && cd libdynamic-2.2.0 && ./configure && make install
+RUN wget -q https://github.com/fredrikwidlund/libclo/releases/download/v1.0.0/libclo-1.0.0.tar.gz \
+ && tar xfz libclo-1.0.0.tar.gz && cd libclo-1.0.0 \
+ && sed -i '/#include <dynamic.h>/d' ./src/clo.c \
+ && ./configure --prefix=/usr CFLAGS="-march=native" && make install
+RUN git clone https://github.com/fredrikwidlund/libreactor --single-branch --branch release-2.0 libreactor-2 \
+ && cd libreactor-2 && git checkout 63fa717a8047 && ./autogen.sh && ./configure && make install
+COPY src/ /build/src/
+COPY Makefile /build/Makefile
+RUN make libreactor && cp libreactor /server
+
+FROM scratch
+COPY --from=build /server /out/server

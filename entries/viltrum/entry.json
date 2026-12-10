@@ -1,0 +1,8 @@
+{
+  "display": "viltrum",
+  "language": "V",
+  "engine": "epoll",
+  "url": "https://github.com/Tuntii/viltrum",
+  "tests": ["plaintext", "json"],
+  "notes": "Minimal app: two routes, Server header set. Built with v -prod."
+}
