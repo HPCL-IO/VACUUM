@@ -9,6 +9,11 @@ COPY --from=vacuum-faf /out/ /opt/vacuum/faf/
 COPY --from=vacuum-libreactor /out/ /opt/vacuum/libreactor/
 COPY --from=vacuum-pico /out/ /opt/vacuum/pico/
 COPY --from=vacuum-viltrum /out/ /opt/vacuum/viltrum/
+COPY --from=vacuum-ntex /out/ /opt/vacuum/ntex/
+COPY --from=vacuum-sober /out/ /opt/vacuum/sober/
+COPY --from=vacuum-valk /out/ /opt/vacuum/valk/
+COPY --from=vacuum-plod /out/ /opt/vacuum/plod/
+COPY --from=vacuum-aegon /out/ /opt/vacuum/aegon/
 WORKDIR /vacuum
 COPY harness/ harness/
 COPY entries/ entries/

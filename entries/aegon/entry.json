@@ -1,0 +1,11 @@
+{
+  "display": "Aegon",
+  "language": "C++",
+  "engine": "io_uring",
+  "url": "https://github.com/UdayKhare09/Aegon",
+  "tests": [
+    "plaintext",
+    "json"
+  ],
+  "notes": "Aegon at d8e14c6, C++26 on Arch (packages from the Arch Linux Archive as of 2026-12-09), set up as its HttpArena entry: -O3 -march=native with LTO, a 4096-entry ring, 2048 provided buffers, jemalloc preloaded, one event loop per CPU in the affinity mask. JSON through Glaze. pbuf.patch works around the reference machine's kernel (Ubuntu 6.8), which refuses liburing's buffer-ring registration; without it Aegon never answers there. Tachyon carries the same workaround. Arch's glibc is newer than the runner's, so the binary ships with the loader and libraries it was linked against."
+}

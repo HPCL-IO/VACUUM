@@ -1,0 +1,11 @@
+{
+  "display": "Valk",
+  "language": "Valk",
+  "engine": "io_uring",
+  "url": "https://valk-lang.dev",
+  "tests": ["plaintext", "json"],
+  "env": {
+    "WORKERS": "{k}"
+  },
+  "notes": "Valk 0.10.8, its standard library server with http.Router, a static binary. JSON through valk.json into a reused buffer, as its HttpArena entry writes it. WORKERS worker threads, one listener each with SO_REUSEPORT."
+}

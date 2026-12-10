@@ -1,0 +1,45 @@
+package main
+
+// Sober's standard library server, std/http/server, with a route table of two.
+// The runtime starts a worker per CPU in the affinity mask; std/http/server
+// writes Date, the handlers add Server.
+
+import "std/http"
+import "std/http/server"
+import "std/json"
+import "std/net"
+
+type Message struct {
+    message string
+}
+
+func srv() http.server.Headers {
+    return http.server.Headers{list: []http.Field{http.Field{name: "Server", value: "sober"}}}
+}
+
+func plaintext(r http.server.Request) http.server.Response {
+    return http.server.Response{status: 200, contentType: "text/plain", body: bytes("Hello, World!"), headers: srv()}
+}
+
+func hello(r http.server.Request) http.server.Response {
+    return http.server.Response{status: 200, contentType: "application/json", body: bytes(json.Encode[Message](Message{message: "Hello, World!"})), headers: srv()}
+}
+
+func routes() []http.server.Route {
+    none := []http.server.Middleware{}
+    return []http.server.Route{
+        http.server.Route{method: "GET", path: "/plaintext", handler: plaintext, middleware: none},
+        http.server.Route{method: "GET", path: "/json", handler: hello, middleware: none},
+    }
+}
+
+func serve(rs []http.server.Route) error? {
+    for l <- net.Listen("0.0.0.0:8080")? {
+        net.Serve(l, (c net.Conn) => http.server.ServeConn(c, (r http.server.Request) => http.server.Dispatch(rs, r)), conns: 1100000)?
+    }
+    return nil
+}
+
+func main() int {
+    return if serve(routes()) == nil { 0 } else { 1 }
+}

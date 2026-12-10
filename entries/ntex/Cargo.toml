@@ -1,0 +1,15 @@
+[package]
+name = "vacuum-ntex"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+mimalloc = { version = "0.1", default-features = false, features = ["v2"] }
+ntex = { version = "=4.12.4", default-features = false, features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "abort"

@@ -1,0 +1,49 @@
+use valk.core
+use valk.http
+use valk.json
+
+// Valk's standard library server and router. The writer adds Date, the
+// handlers add Server, WORKERS sets the worker threads.
+
+struct Message {
+    message: String
+}
+
+global router: http.Router[fn(&http.RequestView, http.ResponseWriter)()] (create_router())
+global server_header: http.Headers (http.Headers{ "Server" => "valk" })
+global json_buf: ByteBuffer (ByteBuffer.new(256))
+
+fn plaintext(req: &http.RequestView, res: http.ResponseWriter) {
+    res.send("Hello, World!", 200, "text/plain", server_header)
+}
+
+fn hello(req: &http.RequestView, res: http.ResponseWriter) {
+    json_buf.clear()
+    json.encode_into(Message { message: "Hello, World!" }, json_buf) ! {
+        res.send("encode error", 500, "text/plain")
+        return
+    }
+    res.send(json_buf.view(0, json_buf.length), 200, "application/json", server_header)
+}
+
+fn create_router() http.Router[fn(&http.RequestView, http.ResponseWriter)()] {
+    let r = http.Router[fn(&http.RequestView, http.ResponseWriter)()].new()
+    r.add("GET", "/plaintext", plaintext)
+    r.add("GET", "/json", hello)
+    return r
+}
+
+fn handle(req: &http.RequestView, res: http.ResponseWriter) {
+    let route = router.find(req.method, req.path) ! {
+        res.send("not found", 404, "text/plain", server_header)
+        return
+    }
+    route.handler(req, res)
+}
+
+fn main() {
+    let workers = (core.getenv("WORKERS") !? "0").to_int() !? 0
+    let server = http.Server.new("0.0.0.0", 8080, handle)
+    server.reuse_port = true
+    server.start(workers.to(uint)) ! panic("Failed to start HTTP server")
+}

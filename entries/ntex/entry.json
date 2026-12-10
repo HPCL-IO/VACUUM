@@ -1,0 +1,11 @@
+{
+  "display": "ntex",
+  "language": "Rust",
+  "engine": "io_uring",
+  "url": "https://github.com/ntex-rs/ntex",
+  "tests": [
+    "plaintext",
+    "json"
+  ],
+  "notes": "ntex 4.12.4 on its own runtime, which takes io_uring on Linux 6.1 and later. Routes through ntex::web, JSON through serde. Set up as its HttpArena entry is: mimalloc, fat LTO, one SO_REUSEPORT listener per worker, one worker per CPU in the affinity mask."
+}

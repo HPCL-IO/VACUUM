@@ -1,0 +1,68 @@
+Ubuntu's 6.8 kernels refuse IORING_REGISTER_PBUF_RING when the reserved words
+are all zero, which is what liburing sends, and goose-http then serves through
+its epoll emulation. On EINVAL, register the ring again by hand with resv[2]
+set. Kernels without the bug never take this path.
+
+--- a/shim/uring.c
++++ b/shim/uring.c
+@@ -32,6 +32,7 @@
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/mman.h>
+ #include <sys/socket.h>
+ #include <unistd.h>
+ 
+@@ -193,6 +194,34 @@
+     return h < 0 ? h : h | 1;
+ }
+ 
++/* Ubuntu's 6.8 kernels refuse IORING_REGISTER_PBUF_RING when the reserved
++   words are all zero, which is what liburing sends. On EINVAL, register the
++   ring again by hand with resv[2] set. */
++static struct io_uring_buf_ring *setup_buf_ring_68(struct io_uring *ring, unsigned entries, int bgid, int *ret) {
++    struct io_uring_buf_ring *br = io_uring_setup_buf_ring(ring, entries, bgid, 0, ret);
++    if (br || *ret != -EINVAL) return br;
++    size_t len = entries * sizeof(struct io_uring_buf);
++    void *p = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
++    if (p == MAP_FAILED) {
++        *ret = -errno;
++        return NULL;
++    }
++    br = p;
++    io_uring_buf_ring_init(br);
++    struct io_uring_buf_reg reg;
++    memset(&reg, 0, sizeof reg);
++    reg.ring_addr = (unsigned long)br;
++    reg.ring_entries = entries;
++    reg.bgid = (unsigned short)bgid;
++    reg.resv[2] = 1;
++    *ret = io_uring_register_buf_ring(ring, &reg, 0);
++    if (*ret) {
++        munmap(p, len);
++        return NULL;
++    }
++    return br;
++}
++
+ /* Whether ur_create gets an io_uring ring here: 0, or the error that makes it
+    fall back to the emulation. Sets up and tears down a small ring as
+    ur_create sets up its own. */
+@@ -203,7 +232,7 @@
+     p.flags = IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_DEFER_TASKRUN | IORING_SETUP_SUBMIT_ALL;
+     int r = io_uring_queue_init_params(2, &ring, &p);
+     if (r < 0) return r;
+-    struct io_uring_buf_ring *br = io_uring_setup_buf_ring(&ring, 1, 0, 0, &r);
++    struct io_uring_buf_ring *br = setup_buf_ring_68(&ring, 1, 0, &r);
+     if (br) io_uring_free_buf_ring(&ring, br, 1, 0);
+     io_uring_queue_exit(&ring);
+     return br ? 0 : r;
+@@ -244,7 +273,7 @@
+     u->buflen = (uint32_t)buflen;
+     u->bufs = aligned_alloc(4096, (size_t)nbufs * (size_t)buflen);
+     if (!u->bufs) r = -ENOMEM;
+-    else u->br = io_uring_setup_buf_ring(&u->ring, (unsigned)nbufs, 0, 0, &r);
++    else u->br = setup_buf_ring_68(&u->ring, (unsigned)nbufs, 0, &r);
+     if (!u->br) {
+         io_uring_queue_exit(&u->ring);
+         free(u->bufs);

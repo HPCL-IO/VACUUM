@@ -1,0 +1,6 @@
+#!/bin/sh
+# Aegon is built on Arch, whose glibc is newer than the runner's, so it runs on
+# the loader and libraries it was linked against, jemalloc preloaded as in its
+# HttpArena image.
+d=${0%/*}
+exec "$d/lib/ld-linux-x86-64.so.2" --library-path "$d/lib" --preload "$d/lib/libjemalloc.so.2" "$d/aegon" "$@"

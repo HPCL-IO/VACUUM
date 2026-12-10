@@ -14,11 +14,9 @@
   --fill: light-dark(#f0f0f0, #1a1b1f);
   --red: light-dark(#d1001c, #ff5145);
   --kern: light-dark(#a8a8a8, #5f6166);
-  --c0: light-dark(#257de0, #338ced);
-  --c1: light-dark(#f47230, #e76624);
-  --c2: light-dark(#00b894, #00a888);
-  --c3: light-dark(#f2a600, #d28e05);
-  --c4: light-dark(#ee7fac, #e24d8b);
+  /* the framework you picked, and every other one */
+  --sel: var(--red);
+  --oth: light-dark(#a9acb2, #5c6068);
   --narrow: Archivo, "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
@@ -54,8 +52,8 @@
 .vac .pinin { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 28px; padding-top: 10px; padding-bottom: 10px; }
 .vac .ctl { display: flex; align-items: center; gap: 10px; max-width: 100%; }
 .vac .lbl { font: condensed 600 13px var(--narrow); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink2); }
-.vac .picker button i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; }
-.vac .picker button[aria-checked=true] i { box-shadow: 0 0 0 1.5px var(--bg); }
+.vac .picker button i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; background: var(--oth); }
+.vac .picker button[aria-checked=true] i { background: var(--sel); box-shadow: 0 0 0 1.5px var(--bg); }
 .vac .now { margin-left: auto; display: flex; white-space: nowrap; align-items: center; gap: 10px; font: condensed 500 15px var(--narrow); color: var(--ink2); opacity: 0; transition: opacity .2s; }
 .vac .now.show { opacity: 1; }
 .vac .now b { font: condensed 700 22px/1 var(--narrow); color: var(--ink); }
@@ -105,10 +103,12 @@
 .vac .row:not(.head):hover, .vac .row.on { background: var(--fill); }
 .vac .rank { font: condensed 700 30px/1 var(--narrow); text-align: right; }
 .vac .dev b { display: flex; align-items: center; gap: 8px; font: condensed 700 19px/1.15 var(--narrow); }
-.vac .dev b i { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.vac .dev b i { width: 12px; height: 12px; border-radius: 2px; flex: none; background: var(--oth); }
+.vac .row.on .dev b i { background: var(--sel); }
 .vac .dev span { color: var(--ink2); font-size: 14px; }
 .vac .track { height: 22px; position: relative; }
-.vac .bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+.vac .bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--oth); }
+.vac .row.on .bar { background: var(--sel); }
 .vac .bar .rng { position: absolute; top: -4px; bottom: -4px; border-left: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
 .vac .num { text-align: right; font: condensed 600 22px/1 var(--narrow); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vac .num.sm { font: condensed 500 15px var(--narrow); color: var(--ink2); }

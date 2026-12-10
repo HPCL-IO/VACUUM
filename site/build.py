@@ -49,6 +49,22 @@ for h in run.get("headline", []):
     m = cells.get((h["entry"], h["test"], h["k"], h["conns"]))
     if m is not None and "latency_p99_ms" in h:
         h["latency_p99_ms"] = m.get("latency_p99_ms")
+# the revision history: every official round next to this one (results/YYYYMMDD-HHMMSS.json)
+history = {}
+folder = os.path.dirname(os.path.abspath(src))
+for name in sorted(os.listdir(folder)):
+    stem = name[:-5]
+    if not (name.endswith(".json") and len(stem) == 15 and stem[8] == "-" and stem.replace("-", "").isdigit()):
+        continue
+    with open(os.path.join(folder, name)) as f:
+        r = json.load(f)
+    history[r["id"]] = r
+history[run["id"]] = run
+run["history"] = [{
+    "id": r["id"], "date": r["date"], "machine": r["machine"].get("label") or r["machine"].get("cpu"),
+    "entries": sorted(r["entries"]), "tests": sorted({c["test"] for c in r.get("results", [])}),
+    "points": len(r.get("results", [])),
+} for _, r in sorted(history.items())]
 out = os.path.join(here, "data")
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "latest.json"), "w") as f:

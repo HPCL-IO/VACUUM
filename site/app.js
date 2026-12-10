@@ -51,10 +51,10 @@ function niceTicks(max, want = 5) {
   return t;
 }
 
-// one colour per framework, by name, so it follows the device everywhere
+// the device you picked in red, every other one in grey: ten hues and more
+// can't be told apart, and the field grows with every pull request
+const cssCol = name => name === device ? "var(--sel)" : "var(--oth)";
 const NAMES = Object.keys(D ? D.entries : {}).sort();
-const slot = name => Math.max(0, NAMES.indexOf(name)) % 5;
-const cssCol = name => `var(--c${slot(name)})`;
 // colours live on .vac, so the probe that resolves them for the canvas has to sit inside it
 const probe = h("i", { style: "display:none" });
 $("#vac").append(probe);
@@ -121,10 +121,18 @@ function front() {
   if (!rs.length) { f.textContent = "No results for this test."; $("#kpis").replaceChildren(); return; }
   const [a, b] = rs;
   const z = rs[rs.length - 1];
+  const tie = b && level(a, b);
   f.replaceChildren(
     h("b", {}, info(a.entry).display), ` leads ${TESTS[test].toLowerCase()} at `, h("b", {}, `${big(a.vrps)} VRPS`),
-    b ? `, ${gap(a.vrps / b.vrps - 1)} ahead of ${info(b.entry).display}` : "",
+    b ? (tie ? `, level with ${info(b.entry).display}: their runs overlap` : `, ${gap(a.vrps / b.vrps - 1)} ahead of ${info(b.entry).display}`) : "",
     rs.length > 2 ? `. ${info(z.entry).display} is last with ${big(z.vrps)}.` : ".");
+}
+
+// two headline rows whose slowest and fastest runs overlap: the order between them is luck
+function level(x, y) {
+  const mx = (cell(x.entry, x.test, x.k, x.conns) || {}).median || {};
+  const my = (cell(y.entry, y.test, y.k, y.conns) || {}).median || {};
+  return mx.vrps_min != null && my.vrps_max != null && mx.vrps_min <= my.vrps_max && my.vrps_min <= mx.vrps_max;
 }
 
 // a gap under 1% reads as 0% with no decimals, and "0% ahead" says nothing
@@ -135,7 +143,9 @@ function place(name) {
   if (i < 0) return "";
   const of = `#${i + 1} of ${rs.length}`;
   if (rs.length < 2) return of;
-  return i === 0 ? `${of}, ${gap(rs[0].vrps / rs[1].vrps - 1)} ahead of ${info(rs[1].entry).display}`
+  if (i === 0) return level(rs[0], rs[1]) ? `${of}, tied with ${info(rs[1].entry).display}`
+    : `${of}, ${gap(rs[0].vrps / rs[1].vrps - 1)} ahead of ${info(rs[1].entry).display}`;
+  return level(rs[i], rs[0]) ? `${of}, tied with ${info(rs[0].entry).display}`
     : `${of}, ${gap(1 - rs[i].vrps / rs[0].vrps)} behind ${info(rs[0].entry).display}`;
 }
 
@@ -397,7 +407,7 @@ function picker() {
   $("#devices").replaceChildren(...rs.map(r => h("button", {
     role: "radio", "aria-checked": String(r.entry === device), "data-e": r.entry,
     onclick: () => { setDevice(r.entry); remember(); },
-  }, h("i", { style: `background:${cssCol(r.entry)}` }), info(r.entry).display)));
+  }, h("i"), info(r.entry).display)));
 }
 
 function setDevice(name) {
@@ -432,7 +442,7 @@ function standings() {
       const m = c ? c.median : {};
       const lo = m.vrps_min, hi = m.vrps_max;
       const sc = r.scaling && r.scaling[String(last)];
-      const bar = h("div", { class: "bar", style: `width:${(r.vrps / top) * 100}%;background:${cssCol(r.entry)}` });
+      const bar = h("div", { class: "bar", style: `width:${(r.vrps / top) * 100}%` });
       if (lo != null && hi != null && hi > lo) {
         bar.append(h("span", { class: "rng", style: `left:${(lo / r.vrps) * 100}%;width:${((hi - lo) / r.vrps) * 100}%` }));
       }
@@ -443,7 +453,7 @@ function standings() {
         onclick: pick, onkeydown: ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } },
       },
         h("span", { class: "rank" }, i + 1),
-        h("span", { class: "dev" }, h("b", {}, h("i", { style: `background:${cssCol(r.entry)}` }), info(r.entry).display), h("span", {}, meta(r.entry))),
+        h("span", { class: "dev" }, h("b", {}, h("i"), info(r.entry).display), h("span", {}, meta(r.entry))),
         h("div", { class: "track" }, bar),
         h("span", { class: "num" }, big(r.vrps)),
         h("span", { class: "num sm" }, int(cyclesOf(r))),
@@ -606,7 +616,10 @@ function linePlot(box, cfg) {
 function legendFor(box, names) {
   const prev = box.previousElementSibling;
   if (prev && prev.classList.contains("legend")) prev.remove();
-  box.before(h("div", { class: "legend" }, names.map(n => h("span", {}, h("i", { style: `background:${cssCol(n)}` }), info(n).display))));
+  const rest = names.filter(n => n !== device).length;
+  box.before(h("div", { class: "legend" },
+    h("span", {}, h("i", { style: "background:var(--sel)" }), info(device).display),
+    rest ? h("span", {}, h("i", { style: "background:var(--oth)" }), `the other ${rest}; hover for names`) : null));
 }
 
 function typical() {
@@ -781,12 +794,18 @@ function dissection() {
 
 function revision() {
   const tested = Object.keys(TESTS).filter(t => headline.some(r => r.test === t)).length;
-  dsTable($("#rev"), ["REV", "DATE", "MACHINE", "CHANGES"], [[
-    { v: "A", cls: "n typ" }, String(D.date).slice(0, 10), { v: D.machine.label || D.machine.cpu, cls: "cond" },
-    { v: `First run: ${NAMES.length} devices, ${tested} tests, ${(D.results || []).length} points`, cls: "cond" },
-  ]]);
+  const hist = D.history && D.history.length ? D.history
+    : [{ id: D.id, date: D.date, machine: D.machine.label || D.machine.cpu, entries: NAMES, points: (D.results || []).length }];
+  const name = n => (D.entries[n] && D.entries[n].display) || n;
+  dsTable($("#rev"), ["REV", "DATE", "MACHINE", "CHANGES"], hist.map((r, i) => {
+    const prev = i ? new Set(hist[i - 1].entries) : null;
+    const added = prev ? r.entries.filter(n => !prev.has(n)).map(name) : [];
+    const what = !prev ? "First run" : added.length ? `Added ${added.join(", ")}` : "Rerun";
+    return [{ v: String.fromCharCode(65 + i), cls: "n typ" }, String(r.date).slice(0, 10), { v: r.machine, cls: "cond" },
+      { v: `VAC-${r.id}. ${what}: ${r.entries.length} devices, ${r.points} points${r.id === D.id ? `, ${tested} tests` : ""}`, cls: "cond" }];
+  }).reverse());
   $("#devnotes").replaceChildren(...NAMES.map(n => h("div", {},
-    h("h4", {}, h("i", { style: `background:${cssCol(n)}` }), info(n).display),
+    h("h4", {}, info(n).display),
     h("p", {}, meta(n), ". ", info(n).notes || "", " ", info(n).url ? h("a", { href: info(n).url }, "Source") : ""))));
 }
 

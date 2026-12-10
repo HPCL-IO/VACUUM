@@ -1,0 +1,16 @@
+#!/bin/sh
+# gcc at -O3 -march=native, as Plod's HttpArena entry builds it, with liburing
+# linked statically: the runner image has no liburing. Goose passes the
+# libraries in a response file, so that gets the same rewrite.
+for a; do
+	shift
+	case $a in
+	-luring) set -- "$@" -l:liburing.a ;;
+	@*)
+		sed 's/-luring/-l:liburing.a/g' "${a#@}" > "${a#@}.static"
+		set -- "$@" "$a.static"
+		;;
+	*) set -- "$@" "$a" ;;
+	esac
+done
+exec gcc "$@" -O3 -march=native

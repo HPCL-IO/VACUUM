@@ -1,0 +1,11 @@
+{
+  "display": "Sober",
+  "language": "Sober",
+  "engine": "io_uring",
+  "url": "https://github.com/sober-lang/sober",
+  "tests": [
+    "plaintext",
+    "json"
+  ],
+  "notes": "Sober 0.7.8, its standard library server std/http/server: a route table dispatched by http.server.Dispatch, JSON by std/json, a static binary with no libc. One task per connection; a worker per CPU in the affinity mask. With one worker Sober serves through epoll by design, with more through an io_uring per worker. The reference kernel (Ubuntu 6.8) refuses its buffer-ring registration, so there it receives with plain reads on the ring; patching that means rebuilding the compiler, which emits the runtime. Built without the hot-code layout profile of its HttpArena entry, recorded for that entry's code."
+}

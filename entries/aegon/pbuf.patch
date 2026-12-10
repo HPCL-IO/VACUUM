@@ -1,0 +1,47 @@
+Ubuntu's 6.8 kernels refuse IORING_REGISTER_PBUF_RING when the reserved words
+are all zero, which is what liburing sends. Aegon then runs without a buffer
+ring and never answers. On EINVAL, register the ring again by hand with
+resv[2] set. Kernels without the bug never take this path.
+
+--- a/src/core/BufferPool.cpp
++++ b/src/core/BufferPool.cpp
+@@ -63,6 +63,30 @@
+     }
+ }
+ 
++static struct io_uring_buf_ring* setup_buf_ring_68(struct io_uring* ring, unsigned entries, int bgid, int* ret) {
++    struct io_uring_buf_ring* br = io_uring_setup_buf_ring(ring, entries, bgid, 0, ret);
++    if (br || *ret != -EINVAL) return br;
++    size_t len = entries * sizeof(struct io_uring_buf);
++    void* p = mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
++    if (p == MAP_FAILED) {
++        *ret = -errno;
++        return nullptr;
++    }
++    br = static_cast<struct io_uring_buf_ring*>(p);
++    io_uring_buf_ring_init(br);
++    struct io_uring_buf_reg reg{};
++    reg.ring_addr = reinterpret_cast<unsigned long>(br);
++    reg.ring_entries = entries;
++    reg.bgid = static_cast<unsigned short>(bgid);
++    reg.resv[2] = 1;
++    *ret = io_uring_register_buf_ring(ring, &reg, 0);
++    if (*ret) {
++        munmap(p, len);
++        return nullptr;
++    }
++    return br;
++}
++
+ void BufferPool::register_with_io_uring(struct io_uring* ring, bool register_buffers) {
+ #if defined(__linux__)
+     if (!ring) return;
+@@ -70,7 +94,7 @@
+ 
+     int ret = 0;
+     while (entries_ >= 1) {
+-        buf_ring_ = io_uring_setup_buf_ring(ring_, entries_, bgid_, 0, &ret);
++        buf_ring_ = setup_buf_ring_68(ring_, entries_, bgid_, &ret);
+         if (buf_ring_) break;
+         if ((ret == -ENOMEM || ret == -EPERM) && entries_ > 1) {
+             entries_ /= 2;

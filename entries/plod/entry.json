@@ -1,0 +1,14 @@
+{
+  "display": "Plod",
+  "language": "Goose",
+  "engine": "io_uring",
+  "url": "https://github.com/kaitk/plod",
+  "tests": [
+    "plaintext",
+    "json"
+  ],
+  "env": {
+    "WORKERS": "{k}"
+  },
+  "notes": "Plod 0.5.9 on goose-http 0.5.12, built with Goose v2026.3 and gcc -O3 -march=native, as its HttpArena entry is. Routes through plod::routes; /json writes the object through plod::format_fields. One io_uring loop per worker, WORKERS of them. liburing is linked statically. uring.patch works around the reference machine's kernel (Ubuntu 6.8), which refuses liburing's buffer-ring registration; without it goose-http falls back to its epoll emulation there. Tachyon carries the same workaround."
+}
