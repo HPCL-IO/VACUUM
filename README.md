@@ -1,6 +1,26 @@
-# Vacuum
+<div align="center">
 
-A web framework benchmark that measures the framework, not the box it runs on.
+# VACUUM
+
+**A web framework benchmark that measures the framework, not the box it runs on.**
+
+[![check](https://img.shields.io/github/actions/workflow/status/HPCL-IO/VACUUM/check.yml?branch=main&style=for-the-badge&label=check&logo=githubactions&logoColor=white&labelColor=121212)](https://github.com/HPCL-IO/VACUUM/actions/workflows/check.yml)
+[![results](https://img.shields.io/badge/results-hpcl.io%2Fvacuum-d1001c?style=for-the-badge&labelColor=121212)](https://hpcl.io/vacuum)
+[![round](https://img.shields.io/badge/round-VAC--20261210--132409-d1001c?style=for-the-badge&labelColor=121212)](results/20261210-132409.json)
+[![entries](https://img.shields.io/badge/entries-5-ebebeb?style=for-the-badge&labelColor=121212)](entries)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-00b894?style=for-the-badge&labelColor=121212)](CONTRIBUTING.md)
+[![license](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-ebebeb?style=for-the-badge&labelColor=121212)](#license)
+
+![Linux 6.0+](https://img.shields.io/badge/Linux-6.0%2B-121212?style=flat-square&logo=linux&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-runner-121212?style=flat-square&logo=docker&logoColor=white)
+![load: wrk](https://img.shields.io/badge/load-wrk-121212?style=flat-square)
+![counters: perf_event_open](https://img.shields.io/badge/counters-perf__event__open-121212?style=flat-square)
+![cores projected: 256](https://img.shields.io/badge/cores%20projected-256-d1001c?style=flat-square)
+![NICs harmed: 0](https://img.shields.io/badge/NICs%20harmed-0-00b894?style=flat-square)
+
+<a href="https://hpcl.io/vacuum"><img src="docs/datasheet.webp" alt="The Vacuum datasheet at hpcl.io/vacuum: VRPS-256, the decapped chip, and the round's numbers" width="860"></a>
+
+</div>
 
 Most benchmark numbers depend on the NIC, the switch and how many cores the load
 generator gets. Vacuum pins the server to a few cores, puts `wrk` on the rest,
@@ -13,6 +33,24 @@ core did what one core does here.
 
 Results live at **https://hpcl.io/vacuum**, and the raw JSON of every published
 run is in [`results/`](results).
+
+## Latest round
+
+VAC-20261210-132409 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
+one core at its best connection count, `wrk` on five others. The datasheet at
+[hpcl.io/vacuum](https://hpcl.io/vacuum) has the rest: scaling, latency, the
+counters, and a perf profile of every entry.
+
+| # | plaintext, 16 deep | VRPS | cycles/req | json | VRPS | cycles/req |
+|--:|---|--:|--:|---|--:|--:|
+| 1 | Tachyon | 405M | 2,374 | Tachyon | 29.8M | 32,927 |
+| 2 | FaF | 385M | 2,394 | viltrum | 29.7M | 32,532 |
+| 3 | pico.v (C port) | 357M | 2,913 | pico.v (C port) | 29.0M | 36,489 |
+| 4 | libreactor | 351M | 2,811 | libreactor | 27.0M | 35,240 |
+| 5 | viltrum | 297M | 3,239 | | | |
+
+FaF has no `/json`. Runs on this machine move about 10% from one to the next,
+so 29.8M against 29.7M is a tie.
 
 ## Think yours is faster?
 
