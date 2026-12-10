@@ -6,7 +6,7 @@
 
 [![check](https://img.shields.io/github/actions/workflow/status/HPCL-IO/VACUUM/check.yml?branch=main&style=for-the-badge&label=check&logo=githubactions&logoColor=white&labelColor=121212)](https://github.com/HPCL-IO/VACUUM/actions/workflows/check.yml)
 [![results](https://img.shields.io/badge/results-hpcl.io%2Fvacuum-d1001c?style=for-the-badge&labelColor=121212)](https://hpcl.io/vacuum)
-[![round](https://img.shields.io/badge/round-VAC--20261210--154059-d1001c?style=for-the-badge&labelColor=121212)](results/20261210-154059.json)
+[![round](https://img.shields.io/badge/round-VAC--20261210--195553-d1001c?style=for-the-badge&labelColor=121212)](results/20261210-195553.json)
 [![entries](https://img.shields.io/badge/entries-10-ebebeb?style=for-the-badge&labelColor=121212)](entries)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-00b894?style=for-the-badge&labelColor=121212)](CONTRIBUTING.md)
 [![license](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-ebebeb?style=for-the-badge&labelColor=121212)](#license)
@@ -36,34 +36,38 @@ run is in [`results/`](results).
 
 ## Latest round
 
-VAC-20261210-154059 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
+VAC-20261210-195553 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
 one core at its best connection count, `wrk` on five others, three runs a cell.
 The datasheet at [hpcl.io/vacuum](https://hpcl.io/vacuum) has the rest:
 scaling, latency, the counters, and a perf profile of every entry.
 
 | # | plaintext, 16 deep | VRPS | cycles/req | json | VRPS | cycles/req |
 |--:|---|--:|--:|---|--:|--:|
-| 1 | FaF | 418M | 2,411 | Valk | 31.4M | 29,938 |
-| 2 | Tachyon | 403M | 2,376 | Plod | 30.5M | 31,438 |
-| 3 | pico.v (C port) | 364M | 2,663 | viltrum | 29.5M | 32,574 |
-| 4 | libreactor | 354M | 2,727 | Tachyon | 29.4M | 33,504 |
-| 5 | Plod | 334M | 2,867 | pico.v (C port) | 27.8M | 33,741 |
-| 6 | Valk | 320M | 2,940 | libreactor | 27.4M | 33,817 |
-| 7 | viltrum | 295M | 3,116 | ntex | 26.9M | 34,915 |
-| 8 | Aegon | 288M | 3,172 | Aegon | 26.4M | 34,283 |
-| 9 | ntex | 198M | 5,001 | Sober | 21.6M | 43,652 |
-| 10 | Sober | 181M | 5,126 | | | |
+| 1 | Tachyon | 472M | 2,167 | Tachyon | 35.0M | 28,002 |
+| 2 | FaF | 422M | 2,325 | Valk | 32.6M | 31,156 |
+| 3 | libreactor | 373M | 2,500 | Plod | 30.2M | 30,997 |
+| 4 | pico.v (C port) | 369M | 2,705 | viltrum | 29.2M | 33,889 |
+| 5 | Plod | 328M | 2,835 | libreactor | 28.5M | 35,137 |
+| 6 | Valk | 319M | 2,934 | pico.v (C port) | 28.2M | 34,243 |
+| 7 | Aegon | 301M | 3,285 | Aegon | 27.6M | 34,714 |
+| 8 | viltrum | 288M | 3,088 | ntex | 26.0M | 36,683 |
+| 9 | ntex | 198M | 4,834 | Sober | 21.8M | 44,259 |
+| 10 | Sober | 181M | 5,340 | | | |
 
-Runs on this machine move a few percent from one to the next, so read the
-spread, not the order. FaF's three plaintext runs (402M to 440M) overlap
-Tachyon's (399M to 428M): a tie. Valk's slowest json run beats everyone else's
-fastest, and it spends 11% fewer cycles per request than Tachyon: a clean win.
-FaF has no `/json`.
+Tachyon 0.3.0 is new this round. It now batches its answers into one trip into
+the kernel per loop and sends them grouped by the CPU each client's packets
+arrive on, so a client thread wakes once for a pile of answers. On this machine
+that matters more than it looks: every wake-up is an interrupt between vCPUs,
+and in a KVM guest each one is an exit to the host that the guest still counts
+as busy time.
 
-Five entries are new this round: Aegon, ntex, Plod, Sober and Valk, set up the
-way their [HttpArena](https://github.com/http-arena/HttpArena) entries are.
-BT-YE isn't here because it speaks only HTTP/2, and Vacuum measures HTTP/1.1,
-what a proxy speaks to the server behind it.
+The spread, so nobody has to take the order on faith: Tachyon's three plaintext
+runs (456M to 484M) all clear FaF's best (429M), and its slowest json run
+(34.4M) beats Valk's fastest (32.9M). On two cores Tachyon leads five of the six
+cells; at 16 connections a core FaF takes plaintext, 439M to 428M, inside the
+runs' spread. Two more things the counters show: Tachyon spends 276 user-space
+cycles per json request where the next server spends 1,235, and makes about one
+system call per 140 json requests. FaF has no `/json`.
 
 Linux 6.8 as Ubuntu ships it refuses to register an io_uring buffer ring unless
 a reserved field is non-zero. Tachyon and Valk retry with the field set;
@@ -71,7 +75,9 @@ a reserved field is non-zero. Tachyon and Valk retry with the field set;
 [`entries/plod/uring.patch`](entries/plod/uring.patch) give Aegon and goose-http
 the same retry, without which Aegon never answers and goose-http silently falls
 back to epoll. Sober would need its compiler rebuilt; on one core it uses epoll
-by design, so only its two-core numbers pay for it.
+by design, so only its two-core numbers pay for it. BT-YE isn't here because it
+speaks only HTTP/2, and Vacuum measures HTTP/1.1, what a proxy speaks to the
+server behind it.
 
 ## Think yours is faster?
 
