@@ -70,6 +70,7 @@ numbers it prints are noise; passing is the point.
 
 Rounds run on the reference machine, the one the latest datasheet names, with
 the full matrix: several server core counts, 16, 64 and 256 connections per
-core, three timed runs per point and one more for the counters. A round's JSON
+core, five timed runs per point, taken in rounds across every entry, and one
+more for the counters after all of them. A round's JSON
 goes into `results/` and onto https://hpcl.io/vacuum. If your framework has a
 setting that matters for the run, say so in the pull request.

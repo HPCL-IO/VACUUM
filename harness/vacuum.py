@@ -418,7 +418,7 @@ def main():
     ap.add_argument("--depth", type=int, default=16, help="plaintext pipeline depth")
     ap.add_argument("--duration", type=int, default=8)
     ap.add_argument("--warmup", type=int, default=3)
-    ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--profile", type=int, default=5, help="seconds of perf record per entry and test, 0 = off")
     ap.add_argument("--profile-top", type=int, default=40)
     ap.add_argument("--bins", help="JSON {entry: binary path}, for runs outside the image")

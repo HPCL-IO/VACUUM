@@ -6,7 +6,7 @@
 
 [![check](https://img.shields.io/github/actions/workflow/status/HPCL-IO/VACUUM/check.yml?branch=main&style=for-the-badge&label=check&logo=githubactions&logoColor=white&labelColor=121212)](https://github.com/HPCL-IO/VACUUM/actions/workflows/check.yml)
 [![results](https://img.shields.io/badge/results-hpcl.io%2Fvacuum-d1001c?style=for-the-badge&labelColor=121212)](https://hpcl.io/vacuum)
-[![round](https://img.shields.io/badge/round-VAC--20261211--002912-d1001c?style=for-the-badge&labelColor=121212)](results/20261211-002912.json)
+[![round](https://img.shields.io/badge/round-VAC--20261211--021418-d1001c?style=for-the-badge&labelColor=121212)](results/20261211-021418.json)
 [![entries](https://img.shields.io/badge/entries-10-ebebeb?style=for-the-badge&labelColor=121212)](entries)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-00b894?style=for-the-badge&labelColor=121212)](CONTRIBUTING.md)
 [![license](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-ebebeb?style=for-the-badge&labelColor=121212)](#license)
@@ -36,50 +36,49 @@ run is in [`results/`](results).
 
 ## Latest round
 
-VAC-20261211-002912 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
-one core at its best connection count, `wrk` on five others, three runs a cell.
+VAC-20261211-021418 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
+one core at its best connection count, `wrk` on five others, five runs a cell.
 The datasheet at [hpcl.io/vacuum](https://hpcl.io/vacuum) has the rest:
 scaling, latency, the counters, and a perf profile of every entry.
 
 | # | plaintext, 16 deep | VRPS | cycles/req | json | VRPS | cycles/req |
 |--:|---|--:|--:|---|--:|--:|
-| 1 | Tachyon | 456M | 2,111 | Tachyon | 35.0M | 26,306 |
-| 2 | FaF | 449M | 2,421 | Valk | 31.2M | 32,206 |
-| 3 | pico.v (C port) | 357M | 2,795 | Plod | 30.2M | 31,617 |
-| 4 | libreactor | 356M | 2,719 | viltrum | 29.9M | 32,295 |
-| 5 | Plod | 331M | 2,683 | pico.v (C port) | 29.8M | 33,415 |
-| 6 | Valk | 317M | 3,063 | Aegon | 28.9M | 34,459 |
-| 7 | Aegon | 301M | 2,954 | libreactor | 27.4M | 33,276 |
-| 8 | viltrum | 294M | 3,208 | ntex | 25.8M | 36,663 |
-| 9 | ntex | 199M | 4,875 | Sober | 22.2M | 43,335 |
-| 10 | Sober | 180M | 5,156 | | | |
+| 1 | Tachyon | 454M | 2,124 | Tachyon | 34.2M | 27,473 |
+| 2 | FaF | 427M | 2,311 | Valk | 30.7M | 31,836 |
+| 3 | libreactor | 359M | 2,757 | viltrum | 29.9M | 32,108 |
+| 4 | pico.v (C port) | 357M | 2,869 | Plod | 29.4M | 32,480 |
+| 5 | Plod | 328M | 2,591 | Aegon | 28.3M | 34,612 |
+| 6 | Valk | 310M | 2,886 | pico.v (C port) | 28.1M | 34,585 |
+| 7 | Aegon | 299M | 3,118 | libreactor | 27.3M | 35,614 |
+| 8 | viltrum | 294M | 3,293 | ntex | 26.3M | 37,541 |
+| 9 | ntex | 199M | 4,828 | Sober | 21.4M | 45,459 |
+| 10 | Sober | 181M | 5,444 | | | |
 
-This round takes its runs differently, for every entry. The timed runs go in
-rounds: everyone's first run of each cell before anyone's second, the order
-flipping every round. The counters and the profiles get a pass of their own
-after the last timed run. Two reasons, both found on this machine:
+Five runs a cell now, up from three, for every entry. The round before this
+one, [20261211-002912](results/20261211-002912.json), ended its closest cell
+inside FaF's own spread: FaF's three runs there went from 414M to 479M, and a
+median of three can't call a 2% gap on a host that moves its vCPUs around.
+
+The timed runs still go in rounds: everyone's first run of each cell before
+anyone's second, the order flipping every round. The counters and the profiles
+get a pass of their own after the last timed run. Two reasons, both found on
+this machine:
 
 - The host moves this VM's vCPUs between core complexes every few seconds. A
   cache line between two vCPUs takes 55 ns one moment and 650 ns the next, and
-  three runs back to back gave an entry whatever stretch it landed in.
-- The timed run right after a counted one came out slow. In the round before
-  this one, kept as [20261210-231732](results/20261210-231732.json), it was the
-  slowest of its cell for Tachyon in six cells out of eight, where chance
-  gives about three.
+  runs back to back gave an entry whatever stretch it landed in.
+- The timed run right after a counted one came out slow. In round
+  [20261210-231732](results/20261210-231732.json) it was the slowest of its
+  cell for Tachyon in six cells out of eight, where chance gives about three.
 
-Tachyon 0.3.1 is new this round. With fewer workers than CPUs, its reuseport
-program now takes the CPU number modulo the number of workers, so every client
-thread talks to one worker; and its idle spin turns itself off when waits run
-long. On two cores at 16 connections a core that turned a 2.5% loss to FaF into
-a 5% lead, and at 64 and 256 a core the lead went from 4% to 14%.
-
-Tachyon takes all twelve cells. The close one is plaintext on one core: its
-best cell, 456M at 64 connections, against FaF's best, 449M at 256, where FaF's
-three runs went from 414M to 479M. Cell for cell, Tachyon leads plaintext by 5
-to 14% everywhere but one core at 256 connections (451M to 449M), and json by
-12 to 22%. Per request it spends 2,111 cycles where FaF spends 2,421, and in
-json 285 user-space cycles where the next lowest spends 1,195, with one system
-call per 180 requests. FaF has no `/json`.
+Tachyon 0.3.1, the same commit as last round, takes all twelve cells. On one
+core in plaintext it does 454M to FaF's 427M, both at 256 connections, 6%
+ahead; its own five runs there went from 430M to 512M, FaF's from 393M to
+450M. Cell for cell, Tachyon leads plaintext by 6 to 10% on one core and 4 to
+12% on two, and json by 9 to 21%. In three of the six plaintext cells its
+slowest run beats FaF's fastest. Per request it spends 2,124 cycles where FaF
+spends 2,311, and in json 274 user-space cycles where the next lowest spends
+1,205, with one system call per 185 requests. FaF has no `/json`.
 
 Linux 6.8 as Ubuntu ships it refuses to register an io_uring buffer ring unless
 a reserved field is non-zero. Tachyon and Valk retry with the field set;
@@ -127,7 +126,7 @@ site/build.py results/<run>.json
 ```
 
 `scripts/run.sh` takes every `vacuum.py` option. The defaults: plaintext and json,
-1, 2 and 4 server cores, 16, 64 and 256 connections per server core, three 8-second
+1, 2 and 4 server cores, 16, 64 and 256 connections per server core, five 8-second
 runs per point after a 3-second warm-up, and a 5-second `perf record` per entry
 and test at its best point. A quick look:
 
