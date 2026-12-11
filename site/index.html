@@ -119,7 +119,7 @@
   <div class="detail">
     <div class="vprose">
       <h3 class="h3">6.1 Overview</h3>
-      <p>Most benchmarks measure the machine as much as the framework. Vacuum pins the server to the first <i>k</i> cores, puts <code>wrk</code> on the rest, and lets them talk over loopback in a container with no other network. While <code>wrk</code> runs, it reads busy time from <code>/proc/stat</code> for the server's cores only, then divides everything by the responses <code>wrk</code> got back. Hardware counters (<code>perf_event_open</code>) get one extra run of their own that isn't timed: in a VM a counting PMU slowed some servers by a third and others by a tenth.</p>
+      <p>Most benchmarks measure the machine as much as the framework. Vacuum pins the server to the first <i>k</i> cores, puts <code>wrk</code> on the rest, and lets them talk over loopback in a container with no other network. While <code>wrk</code> runs, it reads busy time from <code>/proc/stat</code> for the server's cores only, then divides everything by the responses <code>wrk</code> got back. Hardware counters (<code>perf_event_open</code>) get one extra run of their own that isn't timed, in a pass after every timed run: in a VM a counting PMU slowed some servers by a third and others by a tenth, and the run after it came out slow. Timed runs go in rounds, every entry's first run of each cell before anyone's second, the order flipping each round, so a good or bad stretch on a shared host lands on everyone.</p>
       <h3 class="h3">6.2 Feature Description</h3>
       <div class="vformula" aria-label="VRPS equals 256 times requests divided by busy core-seconds">
         <span>VRPS</span><span>=</span><span>256</span><span>&times;</span>

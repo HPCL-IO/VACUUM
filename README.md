@@ -6,7 +6,7 @@
 
 [![check](https://img.shields.io/github/actions/workflow/status/HPCL-IO/VACUUM/check.yml?branch=main&style=for-the-badge&label=check&logo=githubactions&logoColor=white&labelColor=121212)](https://github.com/HPCL-IO/VACUUM/actions/workflows/check.yml)
 [![results](https://img.shields.io/badge/results-hpcl.io%2Fvacuum-d1001c?style=for-the-badge&labelColor=121212)](https://hpcl.io/vacuum)
-[![round](https://img.shields.io/badge/round-VAC--20261210--195553-d1001c?style=for-the-badge&labelColor=121212)](results/20261210-195553.json)
+[![round](https://img.shields.io/badge/round-VAC--20261211--002912-d1001c?style=for-the-badge&labelColor=121212)](results/20261211-002912.json)
 [![entries](https://img.shields.io/badge/entries-10-ebebeb?style=for-the-badge&labelColor=121212)](entries)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-00b894?style=for-the-badge&labelColor=121212)](CONTRIBUTING.md)
 [![license](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-ebebeb?style=for-the-badge&labelColor=121212)](#license)
@@ -36,38 +36,50 @@ run is in [`results/`](results).
 
 ## Latest round
 
-VAC-20261210-195553 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
+VAC-20261211-002912 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
 one core at its best connection count, `wrk` on five others, three runs a cell.
 The datasheet at [hpcl.io/vacuum](https://hpcl.io/vacuum) has the rest:
 scaling, latency, the counters, and a perf profile of every entry.
 
 | # | plaintext, 16 deep | VRPS | cycles/req | json | VRPS | cycles/req |
 |--:|---|--:|--:|---|--:|--:|
-| 1 | Tachyon | 472M | 2,167 | Tachyon | 35.0M | 28,002 |
-| 2 | FaF | 422M | 2,325 | Valk | 32.6M | 31,156 |
-| 3 | libreactor | 373M | 2,500 | Plod | 30.2M | 30,997 |
-| 4 | pico.v (C port) | 369M | 2,705 | viltrum | 29.2M | 33,889 |
-| 5 | Plod | 328M | 2,835 | libreactor | 28.5M | 35,137 |
-| 6 | Valk | 319M | 2,934 | pico.v (C port) | 28.2M | 34,243 |
-| 7 | Aegon | 301M | 3,285 | Aegon | 27.6M | 34,714 |
-| 8 | viltrum | 288M | 3,088 | ntex | 26.0M | 36,683 |
-| 9 | ntex | 198M | 4,834 | Sober | 21.8M | 44,259 |
-| 10 | Sober | 181M | 5,340 | | | |
+| 1 | Tachyon | 456M | 2,111 | Tachyon | 35.0M | 26,306 |
+| 2 | FaF | 449M | 2,421 | Valk | 31.2M | 32,206 |
+| 3 | pico.v (C port) | 357M | 2,795 | Plod | 30.2M | 31,617 |
+| 4 | libreactor | 356M | 2,719 | viltrum | 29.9M | 32,295 |
+| 5 | Plod | 331M | 2,683 | pico.v (C port) | 29.8M | 33,415 |
+| 6 | Valk | 317M | 3,063 | Aegon | 28.9M | 34,459 |
+| 7 | Aegon | 301M | 2,954 | libreactor | 27.4M | 33,276 |
+| 8 | viltrum | 294M | 3,208 | ntex | 25.8M | 36,663 |
+| 9 | ntex | 199M | 4,875 | Sober | 22.2M | 43,335 |
+| 10 | Sober | 180M | 5,156 | | | |
 
-Tachyon 0.3.0 is new this round. It now batches its answers into one trip into
-the kernel per loop and sends them grouped by the CPU each client's packets
-arrive on, so a client thread wakes once for a pile of answers. On this machine
-that matters more than it looks: every wake-up is an interrupt between vCPUs,
-and in a KVM guest each one is an exit to the host that the guest still counts
-as busy time.
+This round takes its runs differently, for every entry. The timed runs go in
+rounds: everyone's first run of each cell before anyone's second, the order
+flipping every round. The counters and the profiles get a pass of their own
+after the last timed run. Two reasons, both found on this machine:
 
-The spread, so nobody has to take the order on faith: Tachyon's three plaintext
-runs (456M to 484M) all clear FaF's best (429M), and its slowest json run
-(34.4M) beats Valk's fastest (32.9M). On two cores Tachyon leads five of the six
-cells; at 16 connections a core FaF takes plaintext, 439M to 428M, inside the
-runs' spread. Two more things the counters show: Tachyon spends 276 user-space
-cycles per json request where the next server spends 1,235, and makes about one
-system call per 140 json requests. FaF has no `/json`.
+- The host moves this VM's vCPUs between core complexes every few seconds. A
+  cache line between two vCPUs takes 55 ns one moment and 650 ns the next, and
+  three runs back to back gave an entry whatever stretch it landed in.
+- The timed run right after a counted one came out slow. In the round before
+  this one, kept as [20261210-231732](results/20261210-231732.json), it was the
+  slowest of its cell for Tachyon in six cells out of eight, where chance
+  gives about three.
+
+Tachyon 0.3.1 is new this round. With fewer workers than CPUs, its reuseport
+program now takes the CPU number modulo the number of workers, so every client
+thread talks to one worker; and its idle spin turns itself off when waits run
+long. On two cores at 16 connections a core that turned a 2.5% loss to FaF into
+a 5% lead, and at 64 and 256 a core the lead went from 4% to 14%.
+
+Tachyon takes all twelve cells. The close one is plaintext on one core: its
+best cell, 456M at 64 connections, against FaF's best, 449M at 256, where FaF's
+three runs went from 414M to 479M. Cell for cell, Tachyon leads plaintext by 5
+to 14% everywhere but one core at 256 connections (451M to 449M), and json by
+12 to 22%. Per request it spends 2,111 cycles where FaF spends 2,421, and in
+json 285 user-space cycles where the next lowest spends 1,195, with one system
+call per 180 requests. FaF has no `/json`.
 
 Linux 6.8 as Ubuntu ships it refuses to register an io_uring buffer ring unless
 a reserved field is non-zero. Tachyon and Valk retry with the field set;
@@ -141,7 +153,12 @@ with `bins.json` like `{"tachyon": "/path/to/tachyon", ...}`.
 - Root, or `perf_event_paranoid` at 0 or below, for the counters; the container
   runs `--privileged` for that and for `perf record`. Without a PMU the run still
   works and the cycle columns stay empty. The counters get one untimed run per
-  cell after the timed ones: in a VM they cost some servers far more than others.
+  cell, in a pass of their own after every timed run of every entry: in a VM
+  they cost some servers far more than others, and the run right after a
+  counted one came out slow.
+- Timed runs go in rounds: every entry gets its first run of each cell before
+  anyone gets a second, and the order flips every round. A shared host changes
+  under the guest by the minute, and rounds hand that to everyone alike.
 - A quiet machine. Anything else on the server's cores lands in its busy time.
 
 ## License

@@ -5,7 +5,9 @@
 The server gets the first k CPUs it may use, wrk gets the rest. While wrk runs, we count
 busy time on the server CPUs only. PMU events get a run of their own: in a VM a
 counting PMU slows some servers by a third and others by a tenth, so it stays
-out of the runs that are timed. Everything is divided by the requests wrk got
+out of the runs that are timed, and comes after all of them. The timed runs go in
+rounds over every entry, the order flipping each round, so a good or bad stretch
+on a shared host lands on everyone. Everything is divided by the requests wrk got
 answers to, so the machine's own size drops out:
 
     VRPS = 256 * requests / busy core-seconds on the server CPUs
@@ -476,59 +478,93 @@ def main():
 
     for name, e in entries.items():
         run["entries"][name] = {k: e.get(k) for k in ("display", "language", "version", "url", "notes", "engine", "limits")}
-        for test in tests:
-            if test not in e.get("tests", []):
+
+    # Timed runs go in rounds: every entry gets its first run of a cell before
+    # any gets its second, and the order flips each round. On a shared host the
+    # machine under the entries changes by the minute (which host cores the
+    # vCPUs land on, what the neighbours do), and rounds spread that over
+    # everyone instead of handing one entry a good stretch and the next a bad
+    # one. The counters and the profile come last, in a pass of their own:
+    # the run right after a counted one came out slow, for some entries more
+    # than others.
+    order = [(name, test, k) for test in tests for name, e in entries.items()
+             if test in e.get("tests", []) for k in cores]
+    cells, failed = {}, set()
+
+    def serve(name, test, k, body):
+        server_cpus, load_cpus = cpus[:k], cpus[k:]
+        srv = Server(entries[name], server_cpus, os.path.join(logdir, f"{name}.log"))
+        tag = f"{name} {test} k={k}"
+        try:
+            srv.start()
+            problems = verify.check(test, max(args.depth, 2))
+            if problems:
+                raise RuntimeError("verification: " + "; ".join(problems))
+            subprocess.run(wrk_cmd(args, test, max(per_core) * k, load_cpus, args.warmup),
+                           capture_output=True, check=True)
+            body(srv, tag, server_cpus, load_cpus)
+        except (RuntimeError, subprocess.CalledProcessError) as err:
+            log(f"{tag}: {err}")
+            failed.add((name, test, k))
+            run["failures"].append({"entry": name, "test": test, "k": k, "error": str(err)[:500]})
+        finally:
+            srv.stop()
+
+    for rnd in range(args.reps):
+        for name, test, k in (order if rnd % 2 == 0 else order[::-1]):
+            if (name, test, k) in failed:
                 continue
-            for k in cores:
-                server_cpus = cpus[:k]
-                load_cpus = cpus[k:]
-                srv = Server(e, server_cpus, os.path.join(logdir, f"{name}.log"))
-                tag = f"{name} {test} k={k}"
+
+            def timed(srv, tag, server_cpus, load_cpus):
+                shape = srv.shape()
+                for c in per_core:
+                    conns = c * k
+                    cell = cells.setdefault((name, test, k, conns), {
+                        "entry": name, "test": test, "k": k, "conns": conns, "shape": shape,
+                        "reps": [], "counted": []})
+                    r = measure(args, test, conns, server_cpus, load_cpus)
+                    cell["reps"].append(r)
+                    log(f"{tag} c={conns} #{rnd + 1}: {r['rps'] / 1e6:.2f}M rps, util {r['util']:.0%}, "
+                        f"VRPS {(r['vrps'] or 0) / 1e6:.0f}M"
+                        + (f", {r['socket_errors']} socket errors" if r["socket_errors"] else "")
+                        + (f", {r['non_2xx']} non-2xx" if r["non_2xx"] else ""))
+
+            serve(name, test, k, timed)
+
+    for name, test, k in order:
+        if (name, test, k) in failed:
+            continue
+
+        def counted(srv, tag, server_cpus, load_cpus):
+            # the PMU's turn, in runs that aren't timed
+            counters = pmu.Counters(server_cpus, srv.tids())
+            if run["counters"] is None:
+                run["counters"] = counters.describe()
+            try:
+                for c in per_core:
+                    cells[(name, test, k, c * k)]["counted"].append(
+                        measure(args, test, c * k, server_cpus, load_cpus, counters, max(3, args.duration // 2)))
+            finally:
+                counters.close()
+            if args.profile and k == min(cores):
+                mine = [x for key, x in cells.items() if key[:3] == (name, test, k)]
+                best = max(mine, key=lambda x: statistics.median(r["vrps"] or 0 for r in x["reps"]))
+                prof = {"entry": name, "test": test, "k": k, "conns": best["conns"]}
                 try:
-                    srv.start()
-                    problems = verify.check(test, max(args.depth, 2))
-                    if problems:
-                        raise RuntimeError("verification: " + "; ".join(problems))
-                    shape = srv.shape()
-                    top = max(per_core) * k
-                    subprocess.run(wrk_cmd(args, test, top, load_cpus, args.warmup),
-                                   capture_output=True, check=True)
-                    counters = pmu.Counters(server_cpus, srv.tids())
-                    if run["counters"] is None:
-                        run["counters"] = counters.describe()
-                    for c in per_core:
-                        conns = c * k
-                        cell = {"entry": name, "test": test, "k": k, "conns": conns, "shape": shape,
-                                "reps": [], "counted": []}
-                        for rep in range(args.reps):
-                            r = measure(args, test, conns, server_cpus, load_cpus)
-                            cell["reps"].append(r)
-                            log(f"{tag} c={conns} #{rep + 1}: {r['rps'] / 1e6:.2f}M rps, util {r['util']:.0%}, "
-                                f"VRPS {(r['vrps'] or 0) / 1e6:.0f}M"
-                                + (f", {r['socket_errors']} socket errors" if r["socket_errors"] else "")
-                                + (f", {r['non_2xx']} non-2xx" if r["non_2xx"] else ""))
-                        # the PMU's turn, in a run that isn't timed
-                        cell["counted"].append(measure(args, test, conns, server_cpus, load_cpus, counters,
-                                                       max(3, args.duration // 2)))
-                        summarize(cell)
-                        run["results"].append(cell)
-                    counters.close()
-                    if args.profile and k == min(cores):
-                        cells = [x for x in run["results"] if (x["entry"], x["test"], x["k"]) == (name, test, k)]
-                        best = max(cells, key=lambda x: x["median"]["vrps"] or 0)
-                        prof = {"entry": name, "test": test, "k": k, "conns": best["conns"]}
-                        try:
-                            prof["scope"], prof["top"] = profile(args, test, best["conns"], server_cpus,
-                                                                  load_cpus, logdir, srv.pids())
-                        except subprocess.CalledProcessError as err:
-                            prof["error"] = f"perf record exited with {err.returncode}"
-                            log(f"{tag}: no profile, {prof['error']}")
-                        run["profiles"].append(prof)
-                except (RuntimeError, subprocess.CalledProcessError) as err:
-                    log(f"{tag}: {err}")
-                    run["failures"].append({"entry": name, "test": test, "k": k, "error": str(err)[:500]})
-                finally:
-                    srv.stop()
+                    prof["scope"], prof["top"] = profile(args, test, best["conns"], server_cpus,
+                                                          load_cpus, logdir, srv.pids())
+                except subprocess.CalledProcessError as err:
+                    prof["error"] = f"perf record exited with {err.returncode}"
+                    log(f"{tag}: no profile, {prof['error']}")
+                run["profiles"].append(prof)
+
+        serve(name, test, k, counted)
+
+    # a cell that failed its last pass keeps the timed runs it had
+    for cell in cells.values():
+        if cell["reps"]:
+            summarize(cell)
+            run["results"].append(cell)
 
     run["headline"] = headline(run["results"], cores)
     path = os.path.join(args.out, f"{stamp}.json")
