@@ -124,15 +124,55 @@ function front() {
   const tie = b && level(a, b);
   f.replaceChildren(
     h("b", {}, info(a.entry).display), ` leads ${TESTS[test].toLowerCase()} at `, h("b", {}, `${big(a.vrps)} VRPS`),
-    b ? (tie ? `, level with ${info(b.entry).display}: their runs overlap` : `, ${gap(a.vrps / b.vrps - 1)} ahead of ${info(b.entry).display}`) : "",
+    b ? (tie ? `, level with ${info(b.entry).display}: their runs can't tell them apart` : `, ${gap(a.vrps / b.vrps - 1)} ahead of ${info(b.entry).display}`) : "",
     rs.length > 2 ? `. ${info(z.entry).display} is last with ${big(z.vrps)}.` : ".");
 }
 
-// two headline rows whose slowest and fastest runs overlap: the order between them is luck
+// Two headline rows are level unless their runs say otherwise: an exact
+// one-sided rank test (Mann-Whitney) of the higher median's runs against the
+// other's, at 5%. Whether the slowest and fastest runs overlap is no test:
+// more runs widen both ranges, so more data would mean more ties. Files
+// without single runs fall back to that, for want of anything better.
 function level(x, y) {
   const mx = (cell(x.entry, x.test, x.k, x.conns) || {}).median || {};
   const my = (cell(y.entry, y.test, y.k, y.conns) || {}).median || {};
-  return mx.vrps_min != null && my.vrps_max != null && mx.vrps_min <= my.vrps_max && my.vrps_min <= mx.vrps_max;
+  const a = mx.vrps_runs, b = my.vrps_runs;
+  if (!(a && a.length && b && b.length))
+    return mx.vrps_min != null && my.vrps_max != null && mx.vrps_min <= my.vrps_max && my.vrps_min <= mx.vrps_max;
+  return (mx.vrps >= my.vrps ? rankP(a, b) : rankP(b, a)) > 0.05;
+}
+
+// chance that runs drawn from one spread would put xs at least this far above ys
+function rankP(xs, ys) {
+  const pool = xs.concat(ys), n = xs.length, all = pool.length;
+  const u = pick => {
+    let s = 0;
+    for (let i = 0; i < all; i++) if (pick[i]) for (let j = 0; j < all; j++) if (!pick[j])
+      s += pool[i] > pool[j] ? 1 : pool[i] === pool[j] ? 0.5 : 0;
+    return s;
+  };
+  const seen = u(pool.map((_, i) => i < n));
+  if (all > 16) {
+    // normal approximation where every split would be too many
+    const m = all - n, mean = n * m / 2, sd = Math.sqrt(n * m * (all + 1) / 12);
+    const z = (seen - 0.5 - mean) / sd;
+    return 0.5 * erfc(z / Math.SQRT2);
+  }
+  let hit = 0, total = 0;
+  const pick = new Array(all).fill(false);
+  const walk = (from, left) => {
+    if (!left) { total++; if (u(pick) >= seen) hit++; return; }
+    for (let i = from; i <= all - left; i++) { pick[i] = true; walk(i + 1, left - 1); pick[i] = false; }
+  };
+  walk(0, n);
+  return hit / total;
+}
+
+function erfc(x) {
+  const t = 1 / (1 + 0.5 * Math.abs(x));
+  const r = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+    t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? r : 2 - r;
 }
 
 // a gap under 1% reads as 0% with no decimals, and "0% ahead" says nothing

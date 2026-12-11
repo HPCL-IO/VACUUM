@@ -43,6 +43,8 @@ for cell in run.get("results", []):
         if vals:
             med[key + "_per_req_min"], med[key + "_per_req_max"] = min(vals), max(vals)
     med["reps"] = len(reps)
+    # each run's VRPS, for the page's rank test between two rows
+    med["vrps_runs"] = [round(r["vrps"]) for r in reps if r.get("vrps") is not None]
 # headline rows copy their cell's medians; keep them in step with the fix above
 cells = {(c["entry"], c["test"], c["k"], c["conns"]): c["median"] for c in run.get("results", [])}
 for h in run.get("headline", []):

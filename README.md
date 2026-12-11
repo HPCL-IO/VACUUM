@@ -58,6 +58,8 @@ Five runs a cell now, up from three, for every entry. The round before this
 one, [20261211-002912](results/20261211-002912.json), ended its closest cell
 inside FaF's own spread: FaF's three runs there went from 414M to 479M, and a
 median of three can't call a 2% gap on a host that moves its vCPUs around.
+The datasheet's tie rule changed with it, to a rank test on the runs (see
+[Needs](#needs)): that headline scores p = 0.5 on it, a tie by any rule.
 
 The timed runs still go in rounds: everyone's first run of each cell before
 anyone's second, the order flipping every round. The counters and the profiles
@@ -76,7 +78,8 @@ core in plaintext it does 454M to FaF's 427M, both at 256 connections, 6%
 ahead; its own five runs there went from 430M to 512M, FaF's from 393M to
 450M. Cell for cell, Tachyon leads plaintext by 6 to 11% on one core and 4 to
 12% on two, and json by 9 to 21%. In three of the six plaintext cells its
-slowest run beats FaF's fastest. Per request it spends 2,124 cycles where FaF
+slowest run beats FaF's fastest, and on the rank test every one of its twelve
+leads holds at p = 0.016 or better. Per request it spends 2,124 cycles where FaF
 spends 2,311, and in json 274 user-space cycles where the next lowest spends
 1,205, with one system call per 185 requests. FaF has no `/json`.
 
@@ -158,6 +161,11 @@ with `bins.json` like `{"tachyon": "/path/to/tachyon", ...}`.
 - Timed runs go in rounds: every entry gets its first run of each cell before
   anyone gets a second, and the order flips every round. A shared host changes
   under the guest by the minute, and rounds hand that to everyone alike.
+- One entry is ahead of another only when an exact one-sided rank test
+  (Mann-Whitney) on their runs says so at 5%; short of that the datasheet
+  calls them level. It used to call them level whenever their slowest and
+  fastest runs overlapped, but more runs widen both ranges, so more data meant
+  more ties.
 - A quiet machine. Anything else on the server's cores lands in its busy time.
 
 ## License
