@@ -74,7 +74,7 @@ this machine:
 Tachyon 0.3.1, the same commit as last round, takes all twelve cells. On one
 core in plaintext it does 454M to FaF's 427M, both at 256 connections, 6%
 ahead; its own five runs there went from 430M to 512M, FaF's from 393M to
-450M. Cell for cell, Tachyon leads plaintext by 6 to 10% on one core and 4 to
+450M. Cell for cell, Tachyon leads plaintext by 6 to 11% on one core and 4 to
 12% on two, and json by 9 to 21%. In three of the six plaintext cells its
 slowest run beats FaF's fastest. Per request it spends 2,124 cycles where FaF
 spends 2,311, and in json 274 user-space cycles where the next lowest spends
