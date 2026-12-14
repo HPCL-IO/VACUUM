@@ -3,6 +3,6 @@
   "language": "C",
   "engine": "epoll",
   "url": "https://github.com/fredrikwidlund/libreactor",
-  "tests": ["plaintext", "json"],
+  "tests": ["plaintext", "unpipelined", "json"],
   "notes": "libreactor's own benchmark app on release-2.0. Forks one worker per CPU it may run on."
 }

@@ -31,6 +31,14 @@ cycles, instructions, syscalls. From that comes one headline number:
 the server's cores. What the framework would serve on 256 free cores if every
 core did what one core does here.
 
+There are three tests, and an entry runs the ones it implements:
+
+| test | what wrk sends | what it shows |
+|---|---|---|
+| `plaintext` | `/plaintext`, 16 requests in one write | the server's own cost: one trip through the kernel serves 16 requests |
+| `unpipelined` | `/plaintext`, one request at a time | what browsers and most proxies do; nearly all of the bill is the kernel's |
+| `json` | `/json`, one request at a time | the same, plus an object built and serialized per request |
+
 Results live at **https://hpcl.io/vacuum**, and the raw JSON of every published
 run is in [`results/`](results).
 
@@ -128,7 +136,7 @@ scripts/run.sh --machine "8 vCPU EPYC 9354, KVM"
 site/build.py results/<run>.json
 ```
 
-`scripts/run.sh` takes every `vacuum.py` option. The defaults: plaintext and json,
+`scripts/run.sh` takes every `vacuum.py` option. The defaults: all three tests,
 1, 2 and 4 server cores, 16, 64 and 256 connections per server core, five 8-second
 runs per point after a 3-second warm-up, and a 5-second `perf record` per entry
 and test at its best point. A quick look:

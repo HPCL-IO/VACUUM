@@ -12,6 +12,7 @@ PLAINTEXT = (
 JSON = b"GET /json HTTP/1.1\r\nHost: tfb-server\r\nAccept: application/json\r\nConnection: keep-alive\r\n\r\n"
 WANT = {
     "plaintext": (PLAINTEXT, b"text/plain", b"Hello, World!"),
+    "unpipelined": (PLAINTEXT, b"text/plain", b"Hello, World!"),
     "json": (JSON, b"application/json", b'{"message":"Hello, World!"}'),
 }
 DATE = re.compile(rb"[A-Z][a-z]{2}, \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d GMT")
@@ -42,8 +43,10 @@ def read_responses(s, n):
     return out, buf
 
 
-def check(test, pipeline=16):
-    """[] if fine, else a list of what is wrong."""
+def check(test, pipeline=1):
+    """[] if fine, else a list of what is wrong. After the first answer the same
+    connection gets `pipeline` more requests in one write; 1 only asks for
+    keep-alive, so a server that doesn't pipeline passes every other test."""
     req, ctype, body = WANT[test]
     problems = []
     try:
@@ -64,7 +67,8 @@ def check(test, pipeline=16):
             s.sendall(req * pipeline)
             out, rest = read_responses(s, pipeline)
             if rest or any(st != 200 or b != body for st, _, b in out):
-                problems.append(f"{pipeline} pipelined requests came back wrong")
+                problems.append(f"{pipeline} pipelined requests came back wrong" if pipeline > 1
+                                else "the second request on a connection came back wrong")
     except (OSError, ValueError, EOFError) as e:
         problems.append(str(e))
     return problems

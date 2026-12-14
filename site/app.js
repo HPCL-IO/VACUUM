@@ -2,7 +2,9 @@
 {
 const D = window.VACUUM_DATA;
 const SVGNS = "http://www.w3.org/2000/svg";
-const TESTS = { plaintext: "Plaintext", json: "JSON" };
+// what the button says, and what a sentence calls it
+const TESTS = { plaintext: "Plaintext ×16", unpipelined: "Plaintext ×1", json: "JSON" };
+const CALLED = { plaintext: "pipelined plaintext", unpipelined: "unpipelined plaintext", json: "JSON" };
 const $ = sel => document.querySelector(sel);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -123,7 +125,7 @@ function front() {
   const z = rs[rs.length - 1];
   const tie = b && level(a, b);
   f.replaceChildren(
-    h("b", {}, info(a.entry).display), ` leads ${TESTS[test].toLowerCase()} at `, h("b", {}, `${big(a.vrps)} VRPS`),
+    h("b", {}, info(a.entry).display), ` leads ${CALLED[test]} at `, h("b", {}, `${big(a.vrps)} VRPS`),
     b ? (tie ? `, level with ${info(b.entry).display}: their runs can't tell them apart` : `, ${gap(a.vrps / b.vrps - 1)} ahead of ${info(b.entry).display}`) : "",
     rs.length > 2 ? `. ${info(z.entry).display} is last with ${big(z.vrps)}.` : ".");
 }
@@ -530,7 +532,7 @@ function spec() {
   const amr = [
     ["Connections per server core", int(conns), "the most tested"],
     ["Server cores", int(Math.max(...CORES)), `of ${D.machine.cpus}; wrk gets the rest`],
-    ["Pipeline depth, /plaintext", int(st.depth), "requests per write"],
+    ["Pipeline depth, plaintext ×16", int(st.depth), "requests per write; 1 in the other tests"],
   ];
   for (const n of NAMES) for (const [p, v, note] of info(n).limits || []) amr.push([`${p}, ${info(n).display}`, v, note]);
   dsTable($("#amr"), ["PARAMETER", "VALUE", "NOTE"], amr.map(([a, b, c]) => [a, { v: b, cls: "n typ" }, { v: c, cls: "cond" }]));
@@ -550,7 +552,7 @@ function spec() {
   $("#ec-dev").replaceChildren(...(device ? [h("i", { style: `background:${cssCol(device)}` }), info(device).display] : []));
   if (!r || !c) { $("#ec").replaceChildren(); $("#ec-cond").textContent = ""; return; }
   const md = c.median;
-  const cond = `${test === "plaintext" ? `/plaintext, ${st.depth} deep` : "/json"}, ${r.k} core, ${r.conns} conns`;
+  const cond = `${test === "plaintext" ? `/plaintext, ${st.depth} deep` : test === "unpipelined" ? "/plaintext, one request at a time" : "/json"}, ${r.k} core, ${r.conns} conns`;
   $("#ec-cond").textContent = `Over ${md.reps || st.reps} runs of ${st.duration_s} s at ${cond}, unless noted. TYP is the median.`;
   const blank = { v: "", cls: "cond" };
   const line = (p, cnd, key, unit, f) => {
@@ -819,7 +821,7 @@ function dissection() {
     box.replaceChildren(h("p", { class: "empty" }, p && p.error ? `No profile for ${name}: ${p.error}.` : `No profile for ${name} in this run.`));
     return;
   }
-  $("#prof-cond").textContent = `${name}, ${TESTS[test].toLowerCase()}: perf record at ${p.conns} connections, ` +
+  $("#prof-cond").textContent = `${name}, ${CALLED[test]}: perf record at ${p.conns} connections, ` +
     (p.scope === "cpu" ? "everything on the server's core, kernel included." : "the server's own threads, user space only.") + " Share of samples.";
   const rows = p.top.slice(0, 24);
   const topPct = Math.max(...rows.map(r => r.pct));
@@ -840,6 +842,8 @@ function revision() {
   dsTable($("#rev"), ["REV", "DATE", "MACHINE", "CHANGES"], hist.map((r, i) => {
     const prev = i ? new Set(hist[i - 1].entries) : null;
     const added = prev ? r.entries.filter(n => !prev.has(n)).map(name) : [];
+    const before = i ? new Set(hist[i - 1].tests || []) : null;
+    if (before && before.size) added.push(...(r.tests || []).filter(t => !before.has(t)).map(t => CALLED[t] || t));
     const what = !prev ? "First run" : added.length ? `Added ${added.join(", ")}` : "Rerun";
     return [{ v: String.fromCharCode(65 + i), cls: "n typ" }, String(r.date).slice(0, 10), { v: r.machine, cls: "cond" },
       { v: `VAC-${r.id}. ${what}: ${r.entries.length} devices, ${r.points} points${r.id === D.id ? `, ${tested} tests` : ""}`, cls: "cond" }];

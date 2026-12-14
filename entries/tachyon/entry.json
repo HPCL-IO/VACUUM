@@ -3,7 +3,7 @@
   "language": "Rust",
   "engine": "io_uring",
   "url": "https://github.com/TachyonConcepts/TachyonConcept",
-  "tests": ["plaintext", "json"],
+  "tests": ["plaintext", "unpipelined", "json"],
   "env": {"TACHYON_WORKERS": "{k}"},
   "notes": "Tachyon 0.3.1, its own example server (src/main.rs) on the tachyon_server library. One worker and one io_uring per core, connections steered by client CPU modulo workers, multishot recv into a ring of provided buffers, answers batched into one submit a loop and grouped by the CPU each client's packets come in on."
 }

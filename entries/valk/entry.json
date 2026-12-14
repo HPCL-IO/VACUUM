@@ -3,7 +3,7 @@
   "language": "Valk",
   "engine": "io_uring",
   "url": "https://valk-lang.dev",
-  "tests": ["plaintext", "json"],
+  "tests": ["plaintext", "unpipelined", "json"],
   "env": {
     "WORKERS": "{k}"
   },

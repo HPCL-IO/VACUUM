@@ -27,7 +27,7 @@ entry is built on the machine it runs on.
 | `display` | the name on the page |
 | `language`, `engine` | say `"Rust"` and `"io_uring"` |
 | `url` | the framework's home |
-| `tests` | `["plaintext", "json"]`, or just the one it implements |
+| `tests` | `["plaintext", "unpipelined", "json"]`, or just the ones it implements |
 | `env` | environment for the server: `{k}` becomes the number of cores it gets, `{cpus}` their list. `{"WORKERS": "{k}"}` |
 | `per_core` | `true` starts one process per core instead of one process |
 | `notes` | what a reader should know: patches, build choices |
@@ -39,7 +39,10 @@ through `env` or `per_core`: threads beyond that only fight over the same cores.
 ## What the server must do
 
 - Listen on port 8080 and speak HTTP/1.1 with keep-alive.
-- Take at least 16 pipelined requests in one write and answer them in order.
+- For the `plaintext` test, take at least 16 pipelined requests in one write and
+  answer them in order. `unpipelined` is the same `/plaintext` with one request
+  at a time, so a server that doesn't pipeline enters that one and skips the
+  first.
 - `GET /plaintext`: 200, `Content-Type: text/plain`, body `Hello, World!`.
 - `GET /json`: 200, `Content-Type: application/json`, body
   `{"message":"Hello, World!"}`, from an object made and serialized for that

@@ -3,6 +3,6 @@
   "language": "V",
   "engine": "epoll",
   "url": "https://github.com/Tuntii/viltrum",
-  "tests": ["plaintext", "json"],
+  "tests": ["plaintext", "unpipelined", "json"],
   "notes": "Minimal app: two routes, Server header set. Built with v -prod."
 }

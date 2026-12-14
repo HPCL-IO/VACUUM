@@ -3,7 +3,7 @@
   "language": "C",
   "engine": "epoll",
   "url": "https://github.com/S-YOU/pico.v",
-  "tests": ["plaintext", "json"],
+  "tests": ["plaintext", "unpipelined", "json"],
   "per_core": true,
   "notes": "pico.v 0.0.4 ported line by line to C over the same picoev and picohttpparser. The V original no longer builds with a picoev that pipelines. One process per core, SO_REUSEPORT."
 }

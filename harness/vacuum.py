@@ -36,9 +36,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 VIRTUAL_CORES = 256
 
-HEADERS = {
-    "plaintext": "Accept: text/plain,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7",
-    "json": "Accept: application/json,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7",
+PLAIN = "Accept: text/plain,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7"
+# the path wrk asks for, its Accept header, and whether it sends --depth requests
+# in one write. Only "plaintext" pipelines; the other two wait for each answer.
+TESTS = {
+    "plaintext": ("/plaintext", PLAIN, True),
+    "unpipelined": ("/plaintext", PLAIN, False),
+    "json": ("/json", PLAIN.replace("text/plain", "application/json"), False),
 }
 
 
@@ -85,8 +89,8 @@ def load_entries(names, bins):
         for key in ("display", "language", "engine", "url", "tests"):
             if not e.get(key):
                 sys.exit(f"{path}: no {key}")
-        if set(e["tests"]) - {"plaintext", "json"}:
-            sys.exit(f"{path}: tests are plaintext and json, not {sorted(set(e['tests']) - {'plaintext', 'json'})}")
+        if set(e["tests"]) - set(TESTS):
+            sys.exit(f"{path}: tests are {', '.join(TESTS)}, not {sorted(set(e['tests']) - set(TESTS))}")
         e["name"] = name
         e["bin"] = bins.get(name, f"/opt/vacuum/{name}/server")
         found[name] = e
@@ -209,13 +213,14 @@ def _answers():
 
 def wrk_cmd(args, test, conns, load_cpus, seconds):
     threads = max(1, min(len(load_cpus), conns))
+    path, accept, piped = TESTS[test]
     cmd = [
         "taskset", "-c", cpu_list(load_cpus), args.wrk,
-        "-H", "Host: tfb-server", "-H", HEADERS[test], "-H", "Connection: keep-alive",
+        "-H", "Host: tfb-server", "-H", accept, "-H", "Connection: keep-alive",
         "--latency", "-d", f"{seconds}s", "-c", str(conns), "-t", str(threads), "--timeout", "8",
-        f"http://127.0.0.1:8080/{test}",
+        f"http://127.0.0.1:8080{path}",
     ]
-    if test == "plaintext" and args.depth > 1:
+    if piped and args.depth > 1:
         cmd += ["-s", os.path.join(HERE, "pipeline.lua"), "--", str(args.depth)]
     return cmd
 
@@ -412,7 +417,7 @@ def headline(results, cores):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--entries", help="comma list, default: all")
-    ap.add_argument("--tests", default="plaintext,json")
+    ap.add_argument("--tests", default=",".join(TESTS), help="plaintext is pipelined, unpipelined is the same path one request at a time")
     ap.add_argument("--cores", default="1,2,4", help="server core counts")
     ap.add_argument("--conns", default="16,64,256", help="connections per server core")
     ap.add_argument("--depth", type=int, default=16, help="plaintext pipeline depth")
@@ -435,6 +440,8 @@ def main():
             bins = json.load(f)
     entries = load_entries(args.entries.split(",") if args.entries else None, bins)
     tests = args.tests.split(",")
+    if set(tests) - set(TESTS):
+        sys.exit(f"tests are {', '.join(TESTS)}")
     cores = sorted(int(x) for x in args.cores.split(","))
     per_core = [int(x) for x in args.conns.split(",")]
     # the CPUs this process may use: all of them, or the slice a cpuset gave us
@@ -497,7 +504,7 @@ def main():
         tag = f"{name} {test} k={k}"
         try:
             srv.start()
-            problems = verify.check(test, max(args.depth, 2))
+            problems = verify.check(test, max(args.depth, 2) if TESTS[test][2] else 1)
             if problems:
                 raise RuntimeError("verification: " + "; ".join(problems))
             subprocess.run(wrk_cmd(args, test, max(per_core) * k, load_cpus, args.warmup),
@@ -575,7 +582,7 @@ def main():
     log(f"wrote {path}")
     for row in sorted(run["headline"], key=lambda r: (r["test"], -(r["vrps"] or 0))):
         cyc = row.get("cycles_per_req")
-        log(f"{row['test']:9} {row['entry']:12} VRPS {row['vrps'] / 1e6:7.0f}M   "
+        log(f"{row['test']:11} {row['entry']:12} VRPS {row['vrps'] / 1e6:7.0f}M   "
             + (f"{cyc:6.0f} cycles/req   " if cyc else "")
             + "scaling " + " ".join(f"k={k2}:{s['efficiency']:.0%}" for k2, s in row["scaling"].items()))
     if args.strict and (run["failures"] or not run["results"]):

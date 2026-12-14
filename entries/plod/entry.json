@@ -5,6 +5,7 @@
   "url": "https://github.com/kaitk/plod",
   "tests": [
     "plaintext",
+    "unpipelined",
     "json"
   ],
   "env": {

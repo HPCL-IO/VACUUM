@@ -87,7 +87,7 @@
         <li>256 virtual cores, each doing what one measured core did</li>
         <li>Loopback only: no NIC, no switch, no excuses</li>
         <li>Cycles, instructions and syscalls per request, from the PMU</li>
-        <li>Two tests: <code>/plaintext</code> pipelined 16 deep, <code>/json</code></li>
+        <li>Three tests: <code>/plaintext</code> pipelined 16 deep, <code>/plaintext</code> one request at a time, <code>/json</code></li>
         <li>Server pinned to its own cores, <code>wrk</code> on the rest</li>
       </ul>
     </div>
@@ -126,6 +126,7 @@
         <span class="frac"><span>requests</span><span>busy core-seconds<sub>server</sub></span></span>
       </div>
       <p>It is a cost figure, not a promise. A real 256-core box loses some speed per core to memory bandwidth, shared caches and NIC queues; Figure 3-2 shows how each framework held up as cores were added here. Busy-polling servers keep their core at 100% with or without work, and that counts against them: a spinning core is a used core.</p>
+      <p>Plaintext runs twice. Sixteen requests in one write (&times;16) spread the kernel's bill thin and show what the server itself costs. One request at a time (&times;1) is how browsers and most proxies use HTTP/1.1, and there the kernel is nearly all of the bill. An entry that doesn't pipeline can leave the first one out.</p>
       <p>On loopback the core that sends a packet also runs its receive path, so the server's cores pay for receiving their own responses instead of the requests. Every entry pays the same way. Time the hypervisor takes (steal) is not counted as busy.</p>
     </div>
     <figure class="block">
