@@ -3,12 +3,15 @@
 
     site/build.py [results/latest.json]
 
-Writes site/data/latest.json (the file as is) and site/data/latest.js (the
-medians as a script, so the page also opens straight from disk)."""
+Writes site/data/latest.json (the file as is), site/data/latest.js (the
+medians as a script, so the page also opens straight from disk) and a
+round-<id>.json for every official round next to the file, which the
+revision history links to."""
 
 import json
-import statistics
 import os
+import shutil
+import statistics
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -52,7 +55,20 @@ for h in run.get("headline", []):
     if m is not None and "latency_p99_ms" in h:
         h["latency_p99_ms"] = m.get("latency_p99_ms")
 # the revision history: every official round next to this one (results/YYYYMMDD-HHMMSS.json)
-history = {}
+out = os.path.join(here, "data")
+os.makedirs(out, exist_ok=True)
+
+
+def summary(r):
+    # a year of daily rounds: keep the line the page shows, not the round
+    return {
+        "id": r["id"], "date": r["date"], "machine": r["machine"].get("label") or r["machine"].get("cpu"),
+        "entries": sorted(r["entries"]), "tests": sorted({c["test"] for c in r.get("results", [])}),
+        "points": len(r.get("results", [])),
+    }
+
+
+history = {run["id"]: summary(run)}
 folder = os.path.dirname(os.path.abspath(src))
 for name in sorted(os.listdir(folder)):
     stem = name[:-5]
@@ -60,15 +76,12 @@ for name in sorted(os.listdir(folder)):
         continue
     with open(os.path.join(folder, name)) as f:
         r = json.load(f)
-    history[r["id"]] = r
-history[run["id"]] = run
-run["history"] = [{
-    "id": r["id"], "date": r["date"], "machine": r["machine"].get("label") or r["machine"].get("cpu"),
-    "entries": sorted(r["entries"]), "tests": sorted({c["test"] for c in r.get("results", [])}),
-    "points": len(r.get("results", [])),
-} for _, r in sorted(history.items())]
-out = os.path.join(here, "data")
-os.makedirs(out, exist_ok=True)
+    history[r["id"]] = summary(r)
+    history[r["id"]]["raw"] = f"round-{r['id']}.json"
+    copy = os.path.join(out, f"round-{r['id']}.json")
+    if not os.path.exists(copy):
+        shutil.copyfile(os.path.join(folder, name), copy)
+run["history"] = [h for _, h in sorted(history.items())]
 with open(os.path.join(out, "latest.json"), "w") as f:
     f.write(raw)
 text = json.dumps(run, separators=(",", ":"))

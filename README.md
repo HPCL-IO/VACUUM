@@ -6,7 +6,7 @@
 
 [![check](https://img.shields.io/github/actions/workflow/status/HPCL-IO/VACUUM/check.yml?branch=main&style=for-the-badge&label=check&logo=githubactions&logoColor=white&labelColor=121212)](https://github.com/HPCL-IO/VACUUM/actions/workflows/check.yml)
 [![results](https://img.shields.io/badge/results-hpcl.io%2Fvacuum-d1001c?style=for-the-badge&labelColor=121212)](https://hpcl.io/vacuum)
-[![round](https://img.shields.io/badge/round-VAC--20261211--021418-d1001c?style=for-the-badge&labelColor=121212)](results/20261211-021418.json)
+[![round](https://img.shields.io/badge/round-VAC--20261214--050029-d1001c?style=for-the-badge&labelColor=121212)](results/20261214-050029.json)
 [![entries](https://img.shields.io/badge/entries-10-ebebeb?style=for-the-badge&labelColor=121212)](entries)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-00b894?style=for-the-badge&labelColor=121212)](CONTRIBUTING.md)
 [![license](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-ebebeb?style=for-the-badge&labelColor=121212)](#license)
@@ -39,57 +39,58 @@ There are three tests, and an entry runs the ones it implements:
 | `unpipelined` | `/plaintext`, one request at a time | what browsers and most proxies do; nearly all of the bill is the kernel's |
 | `json` | `/json`, one request at a time | the same, plus an object built and serialized per request |
 
-Results live at **https://hpcl.io/vacuum**, and the raw JSON of every published
-run is in [`results/`](results).
+Results live at **https://hpcl.io/vacuum**. A new round runs there every day at
+00:00 UTC, with a progress bar while it's at it, and goes on the page when it's
+whole: a round with a failed or missing run stays off. The page's revision
+history links the raw JSON of every round; the ones this README talks about are
+also in [`results/`](results).
 
-## Latest round
+## A round up close
 
-VAC-20261211-021418 on an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8. Each server on
-one core at its best connection count, `wrk` on five others, five runs a cell.
-The datasheet at [hpcl.io/vacuum](https://hpcl.io/vacuum) has the rest:
-scaling, latency, the counters, and a perf profile of every entry.
+The site has today's round. This one is
+[20261214-050029](results/20261214-050029.json), the first with the unpipelined
+test: an 8 vCPU AMD EPYC 9354 (KVM), Linux 6.8, each server on one core at its
+best connection count, `wrk` on five others, five runs a cell. The datasheet at
+[hpcl.io/vacuum](https://hpcl.io/vacuum) adds scaling, latency, the counters and
+a perf profile of every entry.
 
-| # | plaintext, 16 deep | VRPS | cycles/req | json | VRPS | cycles/req |
-|--:|---|--:|--:|---|--:|--:|
-| 1 | Tachyon | 454M | 2,124 | Tachyon | 34.2M | 27,473 |
-| 2 | FaF | 427M | 2,311 | Valk | 30.7M | 31,836 |
-| 3 | libreactor | 359M | 2,757 | viltrum | 29.9M | 32,108 |
-| 4 | pico.v (C port) | 357M | 2,869 | Plod | 29.4M | 32,480 |
-| 5 | Plod | 328M | 2,591 | Aegon | 28.3M | 34,612 |
-| 6 | Valk | 310M | 2,886 | pico.v (C port) | 28.1M | 34,585 |
-| 7 | Aegon | 299M | 3,118 | libreactor | 27.3M | 35,614 |
-| 8 | viltrum | 294M | 3,293 | ntex | 26.3M | 37,541 |
-| 9 | ntex | 199M | 4,828 | Sober | 21.4M | 45,459 |
-| 10 | Sober | 181M | 5,444 | | | |
+| # | plaintext, 16 deep | VRPS | cycles/req | plaintext, one at a time | VRPS | cycles/req | json | VRPS | cycles/req |
+|--:|---|--:|--:|---|--:|--:|---|--:|--:|
+| 1 | Tachyon | 428M | 1,932 | Tachyon | 31.8M | 28,432 | Tachyon | 32.7M | 26,047 |
+| 2 | FaF | 389M | 2,355 | FaF | 29.4M | 32,377 | Valk | 28.6M | 30,677 |
+| 3 | pico.v (C port) | 342M | 2,718 | Valk | 28.9M | 32,461 | Plod | 27.8M | 31,923 |
+| 4 | libreactor | 333M | 2,538 | viltrum | 28.6M | 31,700 | pico.v (C port) | 27.5M | 32,881 |
+| 5 | Plod | 321M | 2,821 | Plod | 27.6M | 32,029 | viltrum | 27.3M | 32,547 |
+| 6 | Valk | 298M | 3,174 | libreactor | 26.6M | 33,669 | Aegon | 27.1M | 33,574 |
+| 7 | Aegon | 281M | 3,151 | pico.v (C port) | 26.6M | 37,234 | libreactor | 25.8M | 34,685 |
+| 8 | viltrum | 276M | 3,345 | ntex | 24.8M | 35,626 | ntex | 25.2M | 36,669 |
+| 9 | ntex | 191M | 4,993 | Aegon | 24.8M | 34,703 | Sober | 20.2M | 44,106 |
+| 10 | Sober | 179M | 5,335 | Sober | 20.0M | 44,355 |  |  |  |
 
-Five runs a cell now, up from three, for every entry. The round before this
-one, [20261211-002912](results/20261211-002912.json), ended its closest cell
-inside FaF's own spread: FaF's three runs there went from 414M to 479M, and a
-median of three can't call a 2% gap on a host that moves its vCPUs around.
-The datasheet's tie rule changed with it, to a rank test on the runs (see
-[Needs](#needs)): that headline scores p = 0.5 on it, a tie by any rule.
+Tachyon 0.3.1 has the best median in all eighteen cells: 6 to 13% ahead of the
+next one in pipelined plaintext, 6 to 18% one request at a time, 11 to 20% in
+json. The rank test (see [Needs](#needs)) signs off on seventeen of them. The
+eighteenth, pipelined plaintext on two cores at 16 connections each, is +6% at
+p = 0.16, so the datasheet calls Tachyon and FaF level there.
 
-The timed runs still go in rounds: everyone's first run of each cell before
-anyone's second, the order flipping every round. The counters and the profiles
-get a pass of their own after the last timed run. Two reasons, both found on
-this machine:
+One request at a time, the kernel takes 99% of the cycles of both. FaF's own
+code is the leaner of the two, 258 user-space cycles a request to Tachyon's 286,
+but it makes two system calls for each request where Tachyon makes one for every
+57, and the bill comes to 32,377 cycles against 28,432. FaF has no `/json`.
+
+The box had a slower day than on the 11th: every entry came out 4 to 7% below
+[that round](results/20261211-021418.json), the same builds on the same
+machine. Compare entries inside a round, not across rounds. Two things about
+this machine shaped how a round runs:
 
 - The host moves this VM's vCPUs between core complexes every few seconds. A
   cache line between two vCPUs takes 55 ns one moment and 650 ns the next, and
-  runs back to back gave an entry whatever stretch it landed in.
+  runs back to back gave an entry whatever stretch it landed in. So everyone
+  gets a first run of each cell before anyone gets a second.
 - The timed run right after a counted one came out slow. In round
   [20261210-231732](results/20261210-231732.json) it was the slowest of its
   cell for Tachyon in six cells out of eight, where chance gives about three.
-
-Tachyon 0.3.1, the same commit as last round, takes all twelve cells. On one
-core in plaintext it does 454M to FaF's 427M, both at 256 connections, 6%
-ahead; its own five runs there went from 430M to 512M, FaF's from 393M to
-450M. Cell for cell, Tachyon leads plaintext by 6 to 11% on one core and 4 to
-12% on two, and json by 9 to 21%. In three of the six plaintext cells its
-slowest run beats FaF's fastest, and on the rank test every one of its twelve
-leads holds at p = 0.016 or better. Per request it spends 2,124 cycles where FaF
-spends 2,311, and in json 274 user-space cycles where the next lowest spends
-1,205, with one system call per 185 requests. FaF has no `/json`.
+  So the counters wait until every timed run is done.
 
 Linux 6.8 as Ubuntu ships it refuses to register an io_uring buffer ring unless
 a reserved field is non-zero. Tachyon and Valk retry with the field set;
@@ -114,9 +115,9 @@ machine, never from CI.
 The people who keep Vacuum also write Tachyon, one of the entries. So nothing
 that decides a number lives outside this repo: every entry builds from its
 public repo at a pinned commit, all of them go through the same harness on the
-same cores, and every published run's raw JSON is committed. If you find
-something that favours one entry, open an issue. We'd rather lose a round than
-win a rigged one.
+same cores, and every published round's raw JSON is there to download, the good
+days and the bad ones. If you find something that favours one entry, open an
+issue. We'd rather lose a round than win a rigged one.
 
 ## Layout
 
@@ -125,7 +126,7 @@ entries/<name>/     entry.json and a Dockerfile that builds /out/server
 harness/            vacuum.py runs the matrix; pmu.py, cpustat.py, verify.py are its parts
 scripts/            build the images, run the matrix, check one entry
 site/               the results page; build.py feeds it a results file
-results/            one JSON per published run
+results/            the JSON of every round this README talks about
 ```
 
 ## Run it

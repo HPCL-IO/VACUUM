@@ -412,6 +412,51 @@ def headline(results, cores):
     return out
 
 
+# ---------------------------------------------------------------- progress
+
+class Progress:
+    """How far the round has got, in a small JSON file the results page polls.
+    Steps are weighed by the seconds they should take, so the percentage is
+    time, not a count of cells."""
+
+    def __init__(self, path, stamp, args, conns, steps, first_k):
+        self.path, self.stamp = path, stamp
+        self.reps = args.reps
+        self.timed = args.warmup + 2 + conns * (args.duration + 0.2)
+        self.counted = args.warmup + 2 + conns * (max(3, args.duration // 2) + 0.2)
+        self.profiled = args.profile + 5 if args.profile else 0
+        self.first_k = first_k
+        self.total = sum(args.reps * self.timed + self.pass_of(k) for _, _, k in steps)
+        self.done = 0.0
+        self.t0 = time.time()
+
+    def pass_of(self, k):
+        return self.counted + (self.profiled if k == self.first_k else 0)
+
+    def step(self, entry, test, k, run):
+        """Called as a step starts. `run` is None in the counters' pass."""
+        self.write(state="running", entry=entry, test=test, k=k, run=run, runs=self.reps)
+
+    def finished(self, k, run):
+        self.done += self.pass_of(k) if run is None else self.timed
+
+    def write(self, **what):
+        if not self.path:
+            return
+        now = time.time()
+        what.update(id=self.stamp, started=int(self.t0), updated=int(now), done=round(self.done / self.total, 4))
+        if self.done:
+            what["left_s"] = round((now - self.t0) / self.done * (self.total - self.done))
+        try:
+            with open(self.path + ".tmp", "w") as f:
+                json.dump(what, f)
+            os.replace(self.path + ".tmp", self.path)
+        except OSError as err:
+            # the page goes without its bar; the round matters more
+            log(f"no progress file: {err}")
+            self.path = None
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -431,6 +476,7 @@ def main():
     ap.add_argument("--perf", default="perf")
     ap.add_argument("--machine", default="", help="what to call the machine in the results")
     ap.add_argument("--out", default=os.path.join(ROOT, "results"))
+    ap.add_argument("--status", help="keep the round's progress in this JSON file, for the results page")
     ap.add_argument("--strict", action="store_true", help="exit 1 if anything failed, for CI")
     args = ap.parse_args()
 
@@ -497,6 +543,7 @@ def main():
     order = [(name, test, k) for test in tests for name, e in entries.items()
              if test in e.get("tests", []) for k in cores]
     cells, failed = {}, set()
+    progress = Progress(args.status, stamp, args, len(per_core), order, min(cores))
 
     def serve(name, test, k, body):
         server_cpus, load_cpus = cpus[:k], cpus[k:]
@@ -520,7 +567,9 @@ def main():
     for rnd in range(args.reps):
         for name, test, k in (order if rnd % 2 == 0 else order[::-1]):
             if (name, test, k) in failed:
+                progress.finished(k, rnd)
                 continue
+            progress.step(entries[name]["display"], test, k, rnd + 1)
 
             def timed(srv, tag, server_cpus, load_cpus):
                 shape = srv.shape()
@@ -537,10 +586,13 @@ def main():
                         + (f", {r['non_2xx']} non-2xx" if r["non_2xx"] else ""))
 
             serve(name, test, k, timed)
+            progress.finished(k, rnd)
 
     for name, test, k in order:
         if (name, test, k) in failed:
+            progress.finished(k, None)
             continue
+        progress.step(entries[name]["display"], test, k, None)
 
         def counted(srv, tag, server_cpus, load_cpus):
             # the PMU's turn, in runs that aren't timed
@@ -566,6 +618,7 @@ def main():
                 run["profiles"].append(prof)
 
         serve(name, test, k, counted)
+        progress.finished(k, None)
 
     # a cell that failed its last pass keeps the timed runs it had
     for cell in cells.values():
@@ -579,6 +632,7 @@ def main():
         json.dump(run, f, indent=1)
     with open(os.path.join(args.out, "latest.json"), "w") as f:
         json.dump(run, f, indent=1)
+    progress.write(state="measured")
     log(f"wrote {path}")
     for row in sorted(run["headline"], key=lambda r: (r["test"], -(r["vrps"] or 0))):
         cyc = row.get("cycles_per_req")

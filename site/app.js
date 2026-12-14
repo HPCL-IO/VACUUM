@@ -7,6 +7,8 @@ const TESTS = { plaintext: "Plaintext ×16", unpipelined: "Plaintext ×1", json:
 const CALLED = { plaintext: "pipelined plaintext", unpipelined: "unpipelined plaintext", json: "JSON" };
 const $ = sel => document.querySelector(sel);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// where the results live, the way the page's own link to them says it
+const DATA = $(".foot a").getAttribute("href").replace(/[^/]*$/, "");
 
 // ------------------------------------------------------------------ helpers
 
@@ -109,8 +111,8 @@ const cyclesOf = r => r.cycles_per_req != null ? r.cycles_per_req : r.cycles_use
 
 function header() {
   const d = new Date(D.date);
-  const month = d.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-  $("#doc").textContent = `VAC-${D.id}, revised ${month}`;
+  const day = d.toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  $("#doc").textContent = `VAC-${D.id}, ${day}`;
   $("#foot-doc").textContent = `VRPS-256 datasheet, VAC-${D.id}`;
   $("#tests").replaceChildren(...tests.map(t => h("button", {
     role: "radio", "aria-checked": String(t === test), onclick: () => { test = t; render(); remember(); },
@@ -832,22 +834,93 @@ function dissection() {
   box.replaceChildren(...rows.map(make));
 }
 
+// ------------------------------------------------------------------ the daily round
+
+// status.json sits next to the results: the harness keeps it while a round
+// runs, and the job that starts the rounds leaves the schedule in it after.
+// No file, or one nobody has touched for a while, and the line stays hidden.
+const round = (() => {
+  const box = $("#run");
+  let timer = 0;
+  const span = sec => {
+    const m = Math.max(1, Math.round(sec / 60));
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+  };
+  const nextStart = daily => {
+    const [hh, mm] = daily.split(":").map(Number), now = new Date();
+    const t = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hh, mm);
+    return t > now ? t : t + 864e5;
+  };
+
+  function paint(x) {
+    const now = Date.now() / 1000;
+    const running = x && (x.state === "running" || x.state === "measured") && now - x.updated < 600;
+    const idle = x && x.state === "idle" && x.daily;
+    box.hidden = !running && !idle;
+    box.classList.toggle("live", !!running);
+    if (running) {
+      const done = x.state === "measured" ? 1 : x.done;
+      const what = x.state === "measured" ? "adding it up" : x.run ? `${x.entry}, ${CALLED[x.test] || x.test}, ${x.k} core${x.k > 1 ? "s" : ""}, run ${x.run} of ${x.runs}`
+        : `${x.entry}, ${CALLED[x.test] || x.test}, hardware counters`;
+      const left = x.left_s != null && x.state === "running" ? Math.max(0, x.left_s - (now - x.updated)) : null;
+      box.replaceChildren(h("p", {}, h("i"), h("b", {}, `Today's round is running, ${Math.floor(done * 100)}%`),
+        h("span", { class: "what" }, what), left != null ? h("span", { class: "when" }, `about ${span(left)} left`) : null),
+        h("div", { class: "prog", role: "progressbar", "aria-label": "Today's round", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.floor(done * 100) },
+          h("span", { style: `width:${done * 100}%` })));
+    } else if (idle) {
+      const at = nextStart(x.daily);
+      const local = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const fresh = x.id && x.id > D.id;
+      box.replaceChildren(h("p", {}, h("b", {}, `A new round every day at ${x.daily} UTC`),
+        fresh ? h("a", { href: "", onclick: ev => { ev.preventDefault(); location.reload(); } }, "Today's is in, load it")
+          : x.ok === false ? h("span", { class: "what" }, "the last one didn't finish, so these are the numbers before it") : null,
+        h("span", { class: "when" }, `next in ${span((at - Date.now()) / 1000)}, ${local} your time`)));
+    }
+    return running ? 15e3 : 6e4;
+  }
+
+  async function poll() {
+    clearTimeout(timer);
+    let wait = 3e5;
+    try {
+      const r = await fetch(DATA + "status.json", { cache: "no-store" });
+      if (r.ok) wait = paint(await r.json());
+      else box.hidden = true;
+    } catch { box.hidden = true; }
+    if (!document.hidden) timer = setTimeout(poll, wait);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(timer); else poll(); });
+  return poll;
+})();
+
 // ------------------------------------------------------------------ revision history and devices
+
+// A to Z, then AA: a year of daily rounds needs more than one letter
+const letters = i => (i >= 26 ? letters(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + i % 26);
 
 function revision() {
   const tested = Object.keys(TESTS).filter(t => headline.some(r => r.test === t)).length;
   const hist = D.history && D.history.length ? D.history
     : [{ id: D.id, date: D.date, machine: D.machine.label || D.machine.cpu, entries: NAMES, points: (D.results || []).length }];
   const name = n => (D.entries[n] && D.entries[n].display) || n;
-  dsTable($("#rev"), ["REV", "DATE", "MACHINE", "CHANGES"], hist.map((r, i) => {
+  const rows = hist.map((r, i) => {
     const prev = i ? new Set(hist[i - 1].entries) : null;
     const added = prev ? r.entries.filter(n => !prev.has(n)).map(name) : [];
     const before = i ? new Set(hist[i - 1].tests || []) : null;
     if (before && before.size) added.push(...(r.tests || []).filter(t => !before.has(t)).map(t => CALLED[t] || t));
     const what = !prev ? "First run" : added.length ? `Added ${added.join(", ")}` : "Rerun";
-    return [{ v: String.fromCharCode(65 + i), cls: "n typ" }, String(r.date).slice(0, 10), { v: r.machine, cls: "cond" },
-      { v: `VAC-${r.id}. ${what}: ${r.entries.length} devices, ${r.points} points${r.id === D.id ? `, ${tested} tests` : ""}`, cls: "cond" }];
-  }).reverse());
+    const id = `VAC-${r.id}`;
+    return { news: !i || added.length > 0, cells: [{ v: letters(i), cls: "n typ" }, String(r.date).slice(0, 10), { v: r.machine, cls: "cond" },
+      { v: h("span", {}, r.raw ? h("a", { href: DATA + r.raw }, id) : id,
+          `. ${what}: ${r.entries.length} devices, ${r.points} points${r.id === D.id ? `, ${tested} tests` : ""}`), cls: "cond" }] };
+  }).reverse();
+  // a round a day: the last ten, then only the ones that added something
+  const shown = [];
+  let skipped = 0;
+  const skip = () => { if (skipped) shown.push({ group: `${skipped} rerun${skipped > 1 ? "s" : ""} in between` }); skipped = 0; };
+  rows.forEach((r, i) => { if (i < 10 || r.news) { skip(); shown.push(r.cells); } else skipped++; });
+  skip();
+  dsTable($("#rev"), ["REV", "DATE", "MACHINE", "CHANGES"], shown);
   $("#devnotes").replaceChildren(...NAMES.map(n => h("div", {},
     h("h4", {}, info(n).display),
     h("p", {}, meta(n), ". ", info(n).notes || "", " ", info(n).url ? h("a", { href: info(n).url }, "Source") : ""))));
@@ -883,6 +956,8 @@ if (!D) {
     { rootMargin: "-160px 0px 0px 0px" }).observe($("#kpis"));
   blockDiagram();
   revision();
+  // straight from disk there is nothing to poll
+  if (location.protocol !== "file:") round();
   const repaint = () => { chip.recolour(); typical(); };
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
   const themer = new MutationObserver(repaint);

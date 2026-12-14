@@ -19,6 +19,8 @@
   <div class="vbrand"><b>VACUUM</b><span>Web framework benchmark</span></div>
   <div class="doc" id="doc"></div>
 </header>
+<!-- the daily round: a progress bar while it runs, the next start when it doesn't -->
+<div class="run band" id="run" hidden></div>
 <!-- the controls stay on screen: pick a framework anywhere and everything below follows it -->
 <div class="pin" id="pin">
   <div class="pinin band">
@@ -49,7 +51,7 @@
   <h2 class="h"><i>1</i>Device Comparison</h2>
   <div class="standings" id="standings"></div>
   <p class="note" id="standings-note"></p>
-  <p class="note">Think yours is faster? Send it: a pull request to <a href="https://github.com/HPCL-IO/VACUUM">HPCL-IO/VACUUM</a> puts it in the next round.</p>
+  <p class="note">Think yours is faster? Send it: a pull request to <a href="https://github.com/HPCL-IO/VACUUM">HPCL-IO/VACUUM</a> puts it in the daily round.</p>
 </section>
 
 <section class="band" id="s-device">
@@ -119,7 +121,7 @@
   <div class="detail">
     <div class="vprose">
       <h3 class="h3">6.1 Overview</h3>
-      <p>Most benchmarks measure the machine as much as the framework. Vacuum pins the server to the first <i>k</i> cores, puts <code>wrk</code> on the rest, and lets them talk over loopback in a container with no other network. While <code>wrk</code> runs, it reads busy time from <code>/proc/stat</code> for the server's cores only, then divides everything by the responses <code>wrk</code> got back. Hardware counters (<code>perf_event_open</code>) get one extra run of their own that isn't timed, in a pass after every timed run: in a VM a counting PMU slowed some servers by a third and others by a tenth, and the run after it came out slow. Timed runs go in rounds, every entry's first run of each cell before anyone's second, the order flipping each round, so a good or bad stretch on a shared host lands on everyone. One row is ahead of another only when an exact rank test on their runs says so (Mann-Whitney, one-sided, 5%); short of that the datasheet calls them level.</p>
+      <p>Most benchmarks measure the machine as much as the framework. Vacuum pins the server to the first <i>k</i> cores, puts <code>wrk</code> on the rest, and lets them talk over loopback in a container with no other network. While <code>wrk</code> runs, it reads busy time from <code>/proc/stat</code> for the server's cores only, then divides everything by the responses <code>wrk</code> got back. Hardware counters (<code>perf_event_open</code>) get one extra run of their own that isn't timed, in a pass after every timed run: in a VM a counting PMU slowed some servers by a third and others by a tenth, and the run after it came out slow. Timed runs go in rounds, every entry's first run of each cell before anyone's second, the order flipping each round, so a good or bad stretch on a shared host lands on everyone. The whole thing runs again every day at 00:00 UTC, and a round with a failed or missing run stays off this page. One row is ahead of another only when an exact rank test on their runs says so (Mann-Whitney, one-sided, 5%); short of that the datasheet calls them level.</p>
       <h3 class="h3">6.2 Feature Description</h3>
       <div class="vformula" aria-label="VRPS equals 256 times requests divided by busy core-seconds">
         <span>VRPS</span><span>=</span><span>256</span><span>&times;</span>

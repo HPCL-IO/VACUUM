@@ -71,9 +71,11 @@ numbers it prints are noise; passing is the point.
 
 ## Official runs
 
-Rounds run on the reference machine, the one the latest datasheet names, with
-the full matrix: several server core counts, 16, 64 and 256 connections per
-core, five timed runs per point, taken in rounds across every entry, and one
-more for the counters after all of them. A round's JSON
-goes into `results/` and onto https://hpcl.io/vacuum. If your framework has a
-setting that matters for the run, say so in the pull request.
+A round runs every day at 00:00 UTC on the reference machine, the one the
+latest datasheet names, with the full matrix: several server core counts, 16,
+64 and 256 connections per core, five timed runs per point, taken in rounds
+across every entry, and one more for the counters after all of them. It goes
+onto https://hpcl.io/vacuum, raw JSON included, if every run of every entry
+came through. A merged entry joins once its image is built on that machine,
+usually for the next round. If your framework has a setting that matters for
+the run, say so in the pull request.
